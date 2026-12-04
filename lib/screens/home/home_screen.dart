@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -12,9 +11,11 @@ import '../../models/models.dart';
 import '../../providers/app_state.dart';
 import '../../providers/keyboard_state.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/open_file.dart';
 import '../../widgets/file_tile.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/sf_icon.dart';
+import '../../widgets/skeleton.dart';
 import '../preview/image_preview_screen.dart';
 
 /// Files home — the mock's "文件列表" / "网格 + 批量操作" screens:
@@ -58,6 +59,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _toggleSearch() {
     setState(() => _searchVisible = !_searchVisible);
     if (_searchVisible) {
+      // Entering search exits any active multi-select; the two modes are
+      // mutually exclusive (the batch bar would cover the search field).
+      context.read<AppState>().clearSelection();
       _searchFocus.requestFocus();
     } else {
       _search.clear();
@@ -101,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
       ),
-      floatingActionButton: (state.quickUpload && !wide)
+      floatingActionButton: !wide
           ? ValueListenableBuilder<bool>(
               valueListenable: keyboardVisible,
               builder: (_, keyboardUp, _) => AnimatedOpacity(
@@ -134,11 +138,10 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          if (inFolder)
-            GlassCircleButton('back', size: 40, onTap: state.openParentFolder)
-          else
-            const AppLogo(size: 38),
-          const SizedBox(width: 12),
+          if (inFolder) ...[
+            GlassCircleButton('back', size: 44, onTap: state.openParentFolder),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: Text(
               inFolder ? state.crumbs.last.name : (wide ? 'NongMa Drive' : '全部文件'),
@@ -154,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           if (wide) ...[
-            GlassCircleButton('plus', onTap: _pickUpload),
+            GlassCircleButton('plus', size: 44, onTap: _pickUpload),
             const SizedBox(width: 8),
           ],
           // iOS 27: a single, generous 44pt search hit target in the nav bar.
@@ -184,6 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: TextField(
                 controller: _search,
                 focusNode: _searchFocus,
+                textAlignVertical: TextAlignVertical.center,
                 style: TextStyle(fontSize: 15, color: t.ink),
                 cursorColor: AppColors.accent,
                 textInputAction: TextInputAction.search,
@@ -319,8 +323,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _content(AppState state, GlassTokens t, bool wide) {
-    if (state.loading && state.files.isEmpty) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    final list = state.viewMode == 'grid';
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w >= 1200 ? 5 : (w >= 900 ? 4 : (w >= 600 ? 3 : 2));
+    final cardH = (w >= 600 ? 164.0 : 148.0);
+    // Show the skeleton the moment a folder switch starts: the rows in
+    // [_files] still belong to the previous folder until the request lands.
+    final switchingFolder = state.filesFolder != state.currentFolder;
+    if (switchingFolder || (state.loading && state.files.isEmpty)) {
+      return FileListSkeleton(grid: list, columns: cols, cardHeight: cardH);
     }
     if (state.error != null && state.files.isEmpty) {
       return Center(
@@ -352,10 +363,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     final extra = state.hasMore ? 1 : 0;
-    final list = state.viewMode == 'grid' || wide;
-    final w = MediaQuery.sizeOf(context).width;
-    final cols = w >= 1200 ? 5 : (w >= 900 ? 4 : (w >= 600 ? 3 : 2));
-    final cardH = (w >= 600 ? 164.0 : 148.0);
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.metrics.pixels >= n.metrics.maxScrollExtent - 320) state.loadMore();
@@ -365,6 +372,11 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: state.loadFiles,
         color: AppColors.accent,
         backgroundColor: Colors.transparent,
+        // No elevation: the raised circle's shadow was reading as a blurry
+        // halo behind the spinner.
+        elevation: 0,
+        strokeWidth: 2.5,
+        displacement: 48,
         child: list
             ? GridView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -385,6 +397,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     selectionMode: state.selected.isNotEmpty,
                     onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
                     onLongPress: () => state.toggleSelected(f.id),
+                    onMore: () => _openFileMenu(f),
                   );
                 },
               )
@@ -473,48 +486,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    final block = await context.read<AppState>().transfers.downloadBlock();
-    if (!mounted) return;
-    if (block != null) {
-      toast(context, block);
-      return;
-    }
-    final progress = ValueNotifier<double?>(0);
-    showDialog<void>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: false,
-      builder: (_) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: const Text('正在打开'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<double?>(
-                valueListenable: progress,
-                builder: (_, v, _) => LinearProgressIndicator(value: v, minHeight: 4, borderRadius: BorderRadius.circular(2)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    try {
-      final path = await context.read<AppState>().transfers.openWithSystem(f, onProgress: (p) => progress.value = p / 100);
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      final r = await OpenFilex.open(path!);
-      if (!mounted) return;
-      if (r.type != ResultType.done) toast(context, '没有可打开此文件的应用');
-    } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      toast(context, e.toString().replaceAll('Exception: ', ''));
-    }
+    await openFileWithSystem(context, f);
   }
 
   void _openFileMenu(DriveFile f) {
@@ -525,15 +497,20 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.ink)),
+          ),
           const SizedBox(height: 8),
+          Container(height: 0.5, color: t.line.withValues(alpha: .35)),
+          const SizedBox(height: 4),
           _SheetRow(icon: 'download', label: '下载', onTap: () { Navigator.of(context, rootNavigator: true).pop(); _batchDownload(context.read<AppState>(), files: [f]); }),
           _SheetRow(icon: 'share', label: '分享', onTap: () { Navigator.of(context, rootNavigator: true).pop(); _share(f); }),
           _SheetRow(icon: 'link', label: '复制链接', onTap: () { Navigator.of(context, rootNavigator: true).pop(); _copyLink(f); }),
           if (f.isImage)
             _SheetRow(icon: 'photo', label: '保存到相册', onTap: () { Navigator.of(context, rootNavigator: true).pop(); _saveToAlbum(f); }),
           _SheetRow(icon: 'move', label: '移动到…', onTap: () { Navigator.of(context, rootNavigator: true).pop(); _moveSheet(batch: false, file: f); }),
-          _SheetRow(icon: 'trash', label: '删除', color: AppColors.red, onTap: () { Navigator.of(context, rootNavigator: true).pop(); _delete(f); }),
+          _SheetRow(icon: 'trash', label: '删除', color: AppColors.red, isLast: true, onTap: () { Navigator.of(context, rootNavigator: true).pop(); _delete(f); }),
         ],
       ),
     );
@@ -690,23 +667,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _createFolder() async {
-    final ctrl = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       useRootNavigator: true,
-      builder: (ctx) => AlertDialog(
-        title: const Text('新建文件夹'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: '文件夹名称'),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('创建')),
-        ],
-      ),
+      builder: (_) => const _NewFolderDialog(),
     );
     if (name == null || name.isEmpty || !mounted) return;
     final state = context.read<AppState>();
@@ -729,6 +693,66 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     toast(context, '已加入 $n 个上传任务');
     context.go('/uploads');
+  }
+}
+
+/// 新建文件夹 dialog — wider than the default AlertDialog (20pt side insets
+/// instead of 40) and owns its controller so it is disposed after the route
+/// is gone.
+class _NewFolderDialog extends StatefulWidget {
+  const _NewFolderDialog();
+
+  @override
+  State<_NewFolderDialog> createState() => _NewFolderDialogState();
+}
+
+class _NewFolderDialogState extends State<_NewFolderDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _create() => Navigator.of(context).pop(_ctrl.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      backgroundColor: t.bg1,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('新建文件夹', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.ink)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _ctrl,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(hintText: '文件夹名称'),
+              onSubmitted: (_) => _create(),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: _create, child: const Text('创建')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -785,8 +809,16 @@ class _SheetRow extends StatelessWidget {
   final String label;
   final Color? color;
   final bool disabled;
+  final bool isLast;
   final VoidCallback onTap;
-  const _SheetRow({required this.icon, required this.label, this.color, this.disabled = false, required this.onTap});
+  const _SheetRow({
+    required this.icon,
+    required this.label,
+    this.color,
+    this.disabled = false,
+    this.isLast = false,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -802,17 +834,26 @@ class _SheetRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SfIcon(icon, size: 20, color: c),
+                // Fixed icon column keeps every glyph on the same optical axis.
+                SizedBox(width: 22, child: Center(child: SfIcon(icon, size: 19, color: c))),
                 const SizedBox(width: 12),
-                Expanded(child: Text(label, style: TextStyle(fontSize: 15, color: c), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 15, color: c, height: 1.25),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (disabled) Text('当前', style: TextStyle(fontSize: 12, color: t.dim)),
               ],
             ),
           ),
         ),
         // Hairline separator — iOS action-sheet grouping, drawn translucent.
-        Container(height: 0.5, color: t.line.withValues(alpha: .35)),
+        if (!isLast) Container(height: 0.5, color: t.line.withValues(alpha: .35)),
       ],
     );
   }

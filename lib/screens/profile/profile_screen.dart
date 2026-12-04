@@ -154,8 +154,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.fromLTRB(18, 10, 14, 4),
           child: Row(
             children: [
-              const SizedBox(width: 38, height: 38, child: Center(child: SfIcon('person', size: 22, color: AppColors.accent))),
-              const SizedBox(width: 12),
               Text('我的', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: t.ink, height: 1.1, letterSpacing: -0.5)),
               const Spacer(),
               GlassCircleButton('gear', size: 44, onTap: () => context.push('/settings')),
@@ -173,14 +171,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Text(_error!, style: const TextStyle(fontSize: 13, color: AppColors.red)),
                 ),
               const SizedBox(height: 18),
-              _Section(title: '个人资料', icon: 'person', children: [
+              _Section(title: '个人资料', children: [
                 _Field(label: '昵称', controller: _name, icon: 'person', hint: '输入昵称'),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: _busy ? null : _saveName,
-                    child: Text(_busy ? '保存中…' : '保存资料'),
-                  ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _busy ? null : _saveName,
+                  child: Text(_busy ? '保存中…' : '保存资料'),
                 ),
               ]),
             ],
@@ -292,9 +288,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 /// iOS 27 grouped section — small-caps header + frosted card with rows.
 class _Section extends StatelessWidget {
   final String title;
-  final String icon;
   final List<Widget> children;
-  const _Section({required this.title, required this.icon, required this.children});
+  const _Section({required this.title, required this.children});
 
   @override
   Widget build(BuildContext context) {
@@ -303,17 +298,14 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Row(
-            children: [
-              SfIcon(icon, size: 14, color: t.muted),
-              const SizedBox(width: 6),
-              Text(title.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.muted, letterSpacing: 0.6)),
-            ],
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          child: Text(
+            title.toUpperCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.muted, letterSpacing: 0.6),
           ),
         ),
         SoftCard(
-          radius: 18,
+          radius: 20,
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
         ),
@@ -342,7 +334,9 @@ class _Field extends StatelessWidget {
           const SizedBox(height: 5),
           Container(
             height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            // 3pt bottom inset nudges the centred content up ~1.5pt — CJK
+            // glyphs otherwise read a touch low inside the pill.
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
             decoration: BoxDecoration(
               color: t.glass2.withValues(alpha: .5),
               borderRadius: BorderRadius.circular(10),
@@ -354,11 +348,16 @@ class _Field extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     controller: controller,
+                    textAlignVertical: TextAlignVertical.center,
                     style: TextStyle(fontSize: 15, color: t.ink),
                     decoration: InputDecoration(
                       hintText: hint,
                       hintStyle: TextStyle(fontSize: 14, color: t.dim),
                       filled: false,
+                      // Collapse the decorator so its intrinsic height equals
+                      // the text height — the Row then centres text and glyph.
+                      isCollapsed: true,
+                      isDense: true,
                       contentPadding: EdgeInsets.zero,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,

@@ -19,13 +19,19 @@ class AppBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: _BackdropPainter(t),
+    // The backdrop must be its own repaint layer: if it wraps the page as a
+    // CustomPaint child, every scroll frame repaints the three radial
+    // gradient shaders with it. As a sibling layer it paints once.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(painter: _BackdropPainter(t)),
+        ),
         // Fill the whole Scaffold body (including the system nav-bar area
         // when `extendBody` is true), not just the SafeArea child.
-        child: SizedBox.expand(child: child),
-      ),
+        child,
+      ],
     );
   }
 }
@@ -44,7 +50,7 @@ class _BackdropPainter extends CustomPainter {
   }
 
   void _glow(Canvas canvas, Size size, Offset center, double radius, Color color) {
-    final alpha = t.isDark ? 0.46 : 0.92;
+    final alpha = t.isDark ? 0.26 : 0.92;
     canvas.drawRect(
       Offset.zero & size,
       Paint()

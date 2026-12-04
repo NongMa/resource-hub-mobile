@@ -40,6 +40,7 @@ dependencies:
   flutter_svg: ^2.2.3
   intl: ^0.20.2
   connectivity_plus: ^6.1.0
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:

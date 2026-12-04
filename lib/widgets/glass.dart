@@ -97,20 +97,24 @@ class SoftCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    Widget card = LiquidGlassLens(
-      style: glassStyle(context, radius: radius, blur: 9, color: fill ?? t.glass),
-      useImpellerBackdrop: _impellerBackdrop,
+    // Content cards are plain frosted surfaces, not live glass lenses: a
+    // lens re-samples the backdrop every frame and made long lists (settings,
+    // forms) visibly janky while scrolling. A near-opaque fill + hairline
+    // border keeps the same look at effectively zero per-frame cost.
+    Widget card = Container(
+      decoration: BoxDecoration(
+        color: fill ?? (t.isDark ? const Color(0xE61D1F25) : const Color(0xF2FFFFFF)),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: borderColor ?? t.line.withValues(alpha: .5),
+          width: borderColor != null ? strokeWidth : 0.5,
+        ),
+        boxShadow: [
+          BoxShadow(color: t.shadow, blurRadius: 14, offset: const Offset(0, 4)),
+        ],
+      ),
       child: Padding(padding: padding, child: child),
     );
-    if (borderColor != null) {
-      card = Container(
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: borderColor!, width: strokeWidth),
-        ),
-        child: card,
-      );
-    }
     if (onTap == null) return card;
     return InkWell(
       onTap: onTap,
@@ -321,27 +325,25 @@ class GlassSwitch extends StatelessWidget {
   }
 }
 
-/// App logo tile — clean rounded square with gradient.
+/// App logo tile — the shared brand mark from the desktop app
+/// (companion `desktop/resources/icon.png`, generated into `assets/images`).
 class AppLogo extends StatelessWidget {
   final double size;
   const AppLogo({super.key, this.size = 34});
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.accent, AppColors.purple],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.18),
+        child: Transform.scale(
+          // The source icon carries transparent margins; scale the rounded
+          // tile up so it fills this box exactly instead of floating small.
+          scale: 1.25,
+          child: Image.asset('assets/images/app_icon.png', fit: BoxFit.cover),
         ),
-      ),
-      child: Text(
-        'R',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.5),
       ),
     );
   }
@@ -392,19 +394,24 @@ Future<T?> showGlassSheet<T>(
     isScrollControlled: true,
     isDismissible: dismissible,
     enableDrag: dismissible,
-    builder: (_) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: GlassPanel(
-          radius: 28,
-          blur: 28,
-          strong: true,
-          // More transparent than t.glass so the frosted refraction of the
-          // backdrop is clearly visible — reads as liquid glass, not a card.
-          tint: t.isDark ? t.glass.withValues(alpha: .5) : t.glass.withValues(alpha: .62),
-          padding: padding,
-          child: child,
+    builder: (sheetContext) => Padding(
+      // Lift the sheet above the IME so text fields inside stay visible.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: GlassPanel(
+            radius: 28,
+            blur: 28,
+            strong: true,
+            // Near-opaque surface: popups must stay legible over any backdrop.
+            // A faint translucency keeps the frosted edge without letting the
+            // page behind bleed through the content.
+            tint: t.isDark ? const Color(0xF0141A32) : const Color(0xF5FFFFFF),
+            padding: padding,
+            child: child,
+          ),
         ),
       ),
     ),
@@ -454,10 +461,19 @@ class _OptionRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (icon != null) ...[SfIcon(icon!, size: 20, color: t.muted), const SizedBox(width: 12)],
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
-            if (selected) const SfIcon('check', size: 18, color: AppColors.accent),
+            if (icon != null) ...[
+              // Fixed icon column so every glyph shares one optical centre
+              // regardless of its own aspect ratio.
+              SizedBox(width: 22, child: Center(child: SfIcon(icon!, size: 19, color: t.muted))),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 16, height: 1.25))),
+            if (selected) ...[
+              const SizedBox(width: 8),
+              const SizedBox(width: 20, child: Center(child: SfIcon('check', size: 17, color: AppColors.accent))),
+            ],
           ],
         ),
       ),

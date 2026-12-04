@@ -14,8 +14,9 @@ class ApiClient {
   ApiClient(this.base) : baseNotifier = ValueNotifier(base) {
     _dio = Dio(BaseOptions(
       baseUrl: base,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 60),
+      // Slow mobile networks need more room than the old 15s/60s pair.
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 120),
       headers: const {'Accept': 'application/json'},
       validateStatus: (s) => s != null && s < 500,
     ));
@@ -71,8 +72,9 @@ class ApiClient {
   void clearCookies() => _cookies.clear();
 
   Future<void> downloadFile(String url, String savePath,
-          {void Function(int received, int total)? onProgress}) async =>
-      await _dio.download(url, savePath, onReceiveProgress: onProgress);
+          {void Function(int received, int total)? onProgress, CancelToken? cancelToken}) async =>
+      await _dio.download(url, savePath,
+          onReceiveProgress: onProgress, cancelToken: cancelToken);
 
   ApiException _error(Response r, [String? fallback]) {
     String msg = fallback ?? '请求失败 (${r.statusCode})';
@@ -344,7 +346,7 @@ class ApiClient {
       onSendProgress: onProgress,
       options: Options(
         sendTimeout: const Duration(minutes: 30),
-        receiveTimeout: const Duration(minutes: 2),
+        receiveTimeout: const Duration(minutes: 10),
         validateStatus: (s) => s != null && s < 400,
       ),
     );

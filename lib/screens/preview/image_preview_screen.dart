@@ -1,7 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,6 +12,7 @@ import '../../providers/app_state.dart';
 import '../../services/cache_manager.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../../utils/open_file.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/sf_icon.dart';
 
@@ -23,87 +25,106 @@ class ImagePreviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = file.previewUrl ?? file.smallUrl ?? file.url;
-    final inset = MediaQuery.paddingOf(context);
-    return Theme(
-      data: AppTheme.dark(),
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
+    final t = GlassTokens.of(context);
+    // Dark mode keeps a pure-black stage (photos read best on black); light
+    // mode uses the app backdrop with light chrome that follows the theme.
+    final stage = t.isDark ? Colors.black : t.bg0;
+    return Scaffold(
+      backgroundColor: stage,
+      body: SafeArea(
+        child: Column(
           children: [
-            Positioned.fill(
-              child: PhotoView(
-                imageProvider: CachedNetworkImageProvider(url, cacheManager: previewCache),
-                backgroundDecoration: const BoxDecoration(color: Colors.black),
-                minScale: PhotoViewComputedScale.contained * 0.8,
-                maxScale: PhotoViewComputedScale.covered * 4,
-                loadingBuilder: (_, _) => const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
-                ),
-                errorBuilder: (_, _, _) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SfIcon('photo', size: 40, color: Colors.white38),
-                      const SizedBox(height: 10),
-                      const Text('图片加载失败', style: TextStyle(color: Colors.white54, fontSize: 14)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: inset.top + 8,
-              left: 14,
-              right: 14,
+            // Header lives on the stage, separate from the image area.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
               child: Row(
                 children: [
-                  GlassCircleButton('back', color: Colors.white, onTap: () => Navigator.of(context).maybePop()),
-                  const Spacer(),
-                  GlassCircleButton('share', color: Colors.white, onTap: () => _shareSheet(context, file)),
+                  GlassCircleButton('back', size: 44, onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 10),
-                  GlassCircleButton('download', color: Colors.white, onTap: () {
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          file.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: t.ink,
+                            height: 1.1,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(formatSize(file.size), style: TextStyle(fontSize: 12, color: t.muted)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GlassCircleButton('share', size: 40, onTap: () => _shareLink(context)),
+                  const SizedBox(width: 6),
+                  GlassCircleButton('download', size: 40, onTap: () {
                     final s = context.read<AppState>();
                     final n = s.transfers.enqueueDownloads([file]);
                     if (context.mounted) toast(context, '已加入 $n 个下载任务');
                   }),
-                  const SizedBox(width: 10),
-                  GlassCircleButton('more', color: Colors.white, onTap: () async {
-                    final s = context.read<AppState>();
-                    final path = await s.transfers.openWithSystem(file);
-                    if (path != null && context.mounted) {
-                      Navigator.of(context).maybePop();
-                      final r = await OpenFilex.open(path);
-                      if (r.type != ResultType.done && context.mounted) toast(context, '没有可打开此文件的应用');
-                    }
-                  }),
+                  const SizedBox(width: 6),
+                  GlassCircleButton('more', size: 40, onTap: () => _moreSheet(context)),
                 ],
               ),
             ),
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: inset.bottom + 14,
-              child: GlassPanel(
-                radius: 18,
-                blur: 12,
-                tint: const Color(0x66000000),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        file.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
-                      ),
+            // Image content area: gestures and zoom stay inside this card.
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: t.line.withValues(alpha: .5)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Blurred cover copy fills the card behind the
+                        // contained image, so no letterbox bands show.
+                        ImageFiltered(
+                          imageFilter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+                          child: CachedNetworkImage(
+                            imageUrl: url,
+                            cacheManager: previewCache,
+                            fit: BoxFit.cover,
+                            placeholder: (_, _) => const SizedBox.shrink(),
+                            errorWidget: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                        ColoredBox(color: stage.withValues(alpha: t.isDark ? .55 : .6)),
+                        PhotoView(
+                          imageProvider: CachedNetworkImageProvider(url, cacheManager: previewCache),
+                          backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+                          minScale: PhotoViewComputedScale.contained * 0.8,
+                          maxScale: PhotoViewComputedScale.covered * 4,
+                          loadingBuilder: (_, _) => const Center(
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+                          ),
+                          errorBuilder: (_, _, _) => Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SfIcon('photo', size: 40, color: t.dim),
+                                const SizedBox(height: 10),
+                                Text('图片加载失败', style: TextStyle(color: t.muted, fontSize: 14)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      formatSize(file.size),
-                      style: const TextStyle(fontSize: 12, color: Colors.white60),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -113,9 +134,46 @@ class ImagePreviewScreen extends StatelessWidget {
     );
   }
 
-  /// 分享 / 复制链接 / 保存到相册 — the three things a phone user expects
-  /// from an image viewer.
-  void _shareSheet(BuildContext context, DriveFile file) {
+  /// Direct system share of the file's share link (top-bar shortcut).
+  Future<void> _shareLink(BuildContext context) async {
+    try {
+      final url = await context.read<AppState>().api.share(file.id);
+      if (url.isEmpty) {
+        if (context.mounted) toast(context, '获取链接失败');
+        return;
+      }
+      await SharePlus.instance.share(ShareParams(text: url, title: file.name));
+    } catch (e) {
+      if (context.mounted) toast(context, e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  Future<void> _copyLink(BuildContext context) async {
+    try {
+      final url = await context.read<AppState>().api.share(file.id);
+      if (url.isEmpty) {
+        if (context.mounted) toast(context, '获取链接失败');
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: url));
+      if (context.mounted) toast(context, '链接已复制');
+    } catch (e) {
+      if (context.mounted) toast(context, e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  Future<void> _saveToAlbum(BuildContext context) async {
+    toast(context, '正在保存到相册…');
+    try {
+      await context.read<AppState>().transfers.saveImageToAlbum(file);
+      if (context.mounted) toast(context, '已保存到相册');
+    } catch (e) {
+      if (context.mounted) toast(context, e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  /// 更多 — actions menu; the viewer stays open behind it.
+  void _moreSheet(BuildContext context) {
     final t = GlassTokens.of(context);
     showModalBottomSheet<void>(
       context: context,
@@ -134,42 +192,21 @@ class ImagePreviewScreen extends StatelessWidget {
               children: [
                 Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
                 const SizedBox(height: 8),
+                _ShareRow(icon: 'doc', label: '用其他应用打开', onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await openFileWithSystem(context, file);
+                }),
                 _ShareRow(icon: 'share', label: '分享链接', onTap: () async {
                   Navigator.of(ctx).pop();
-                  try {
-                    final url = await context.read<AppState>().api.share(file.id);
-                    if (url.isEmpty) {
-                      if (context.mounted) toast(context, '获取链接失败');
-                      return;
-                    }
-                    await SharePlus.instance.share(ShareParams(text: url, title: file.name));
-                  } catch (e) {
-                    if (context.mounted) toast(context, e.toString().replaceAll('Exception: ', ''));
-                  }
+                  await _shareLink(context);
                 }),
                 _ShareRow(icon: 'link', label: '复制链接', onTap: () async {
                   Navigator.of(ctx).pop();
-                  try {
-                    final url = await context.read<AppState>().api.share(file.id);
-                    if (url.isEmpty) {
-                      if (context.mounted) toast(context, '获取链接失败');
-                      return;
-                    }
-                    await Clipboard.setData(ClipboardData(text: url));
-                    if (context.mounted) toast(context, '链接已复制');
-                  } catch (e) {
-                    if (context.mounted) toast(context, e.toString().replaceAll('Exception: ', ''));
-                  }
+                  await _copyLink(context);
                 }),
                 _ShareRow(icon: 'photo', label: '保存到相册', onTap: () async {
                   Navigator.of(ctx).pop();
-                  toast(context, '正在保存到相册…');
-                  try {
-                    await context.read<AppState>().transfers.saveImageToAlbum(file);
-                    if (context.mounted) toast(context, '已保存到相册');
-                  } catch (e) {
-                    if (context.mounted) toast(context, e.toString().replaceAll('Exception: ', ''));
-                  }
+                  await _saveToAlbum(context);
                 }),
               ],
             ),
@@ -195,10 +232,11 @@ class _ShareRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SfIcon(icon, size: 20, color: t.ink),
+            SizedBox(width: 22, child: Center(child: SfIcon(icon, size: 19, color: t.ink))),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: TextStyle(fontSize: 15, color: t.ink))),
+            Expanded(child: Text(label, style: TextStyle(fontSize: 15, color: t.ink, height: 1.25))),
           ],
         ),
       ),

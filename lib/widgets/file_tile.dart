@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -84,7 +88,7 @@ class FileTile extends StatelessWidget {
           decoration: BoxDecoration(
             color: t.card,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: selected ? AppColors.accent : t.line.withValues(alpha: .4), width: selected ? 1.5 : 0.5),
+            border: Border.all(color: t.line.withValues(alpha: .4), width: 0.5),
             boxShadow: [BoxShadow(color: t.shadow, blurRadius: 12, offset: const Offset(0, 4))],
           ),
           child: Row(
@@ -150,6 +154,7 @@ class FileCard extends StatelessWidget {
   final bool selectionMode;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final VoidCallback onMore;
 
   const FileCard({
     super.key,
@@ -158,6 +163,7 @@ class FileCard extends StatelessWidget {
     required this.selectionMode,
     required this.onTap,
     required this.onLongPress,
+    required this.onMore,
   });
 
   @override
@@ -173,7 +179,7 @@ class FileCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: t.card,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? AppColors.accent : t.line.withValues(alpha: .45), width: selected ? 2 : 0.5),
+          border: Border.all(color: t.line.withValues(alpha: .45), width: 0.5),
           boxShadow: [
             BoxShadow(
               color: t.shadow,
@@ -192,12 +198,13 @@ class FileCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   _Thumb(file: file, kind: kind, size: 30, radius: 0),
-                  if (selectionMode)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: CheckCircle(selected: selected, size: 20, solid: true),
-                    ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: selectionMode
+                        ? CheckCircle(selected: selected, size: 20, solid: true)
+                        : _CardMoreButton(onTap: onMore),
+                  ),
                 ],
               ),
             ),
@@ -251,14 +258,178 @@ class _Thumb extends StatelessWidget {
     if (!file.isImage || url == null || url.isEmpty) return glyph;
     return ValueListenableBuilder<int>(
       valueListenable: appCache.version,
-      builder: (_, _, _) => CachedNetworkImage(
-        imageUrl: url,
-        cacheManager: thumbCache,
-        fit: BoxFit.cover,
-        fadeInDuration: const Duration(milliseconds: 150),
-        // Show the type glyph while the thumbnail loads (or fails), never a hole.
-        placeholder: (_, _) => glyph,
-        errorWidget: (_, _, _) => glyph,
+      builder: (_, _, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          // Type-coloured gradient base: transparent image margins blend into
+          // the tile colour instead of showing the card's white background.
+          // (A blurred duplicate was tried here but a per-item GPU blur made
+          // scrolling janky; a flat gradient is effectively free.)
+          glyph,
+          CachedNetworkImage(
+            imageUrl: url,
+            cacheManager: thumbCache,
+            fit: BoxFit.cover,
+            fadeInDuration: const Duration(milliseconds: 150),
+            // While loading, the gradient glyph underneath acts as the
+            // placeholder.
+            placeholder: (_, _) => const SizedBox.shrink(),
+            errorWidget: (_, _, _) => const SizedBox.shrink(),
+            imageBuilder: (_, provider) => _AlphaCropImage(cacheKey: url, provider: provider),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Draws a network image cover-scaled from its **alpha bounding box**, so
+/// transparent margins baked into a PNG (icons, cut-outs) are cropped away
+/// and only real content fills the thumbnail. Bounds are computed once per
+/// URL and cached.
+class _AlphaCropImage extends StatefulWidget {
+  final String cacheKey;
+  final ImageProvider provider;
+  const _AlphaCropImage({required this.cacheKey, required this.provider});
+
+  @override
+  State<_AlphaCropImage> createState() => _AlphaCropImageState();
+}
+
+class _AlphaCropImageState extends State<_AlphaCropImage> {
+  static final Map<String, Rect> _crops = {};
+  static const int _maxEntries = 400;
+
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  ui.Image? _image;
+  Rect? _src;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  void _resolve() {
+    final stream = widget.provider.resolve(createLocalImageConfiguration(context));
+    if (_stream?.key == stream.key) return;
+    if (_stream != null && _listener != null) _stream!.removeListener(_listener!);
+    _stream = stream;
+    _listener = ImageStreamListener(_onImage, onError: (_, _) {});
+    stream.addListener(_listener!);
+  }
+
+  Future<void> _onImage(ImageInfo info, bool synchronousCall) async {
+    final image = info.image;
+    final full = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    var crop = _crops[widget.cacheKey];
+    if (crop == null) {
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (data != null) {
+          crop = _alphaBounds(data.buffer.asUint8List(), image.width, image.height);
+        }
+      } catch (_) {}
+      crop ??= full;
+      if (_crops.length >= _maxEntries) _crops.remove(_crops.keys.first);
+      _crops[widget.cacheKey] = crop;
+    }
+    if (!mounted) return;
+    setState(() {
+      _image = image;
+      _src = crop;
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_stream != null && _listener != null) _stream!.removeListener(_listener!);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_image == null || _src == null) return const SizedBox.expand();
+    // ClipRect is required: cover-scaling paints a destination rect larger
+    // than the box on one axis, which would otherwise bleed over the card's
+    // name/size text below the thumbnail.
+    return ClipRect(
+      child: SizedBox.expand(
+        child: CustomPaint(painter: _AlphaCropPainter(_image!, _src!)),
+      ),
+    );
+  }
+}
+
+Rect? _alphaBounds(Uint8List pixels, int w, int h) {
+  var minX = w, minY = h, maxX = -1, maxY = -1;
+  for (var y = 0; y < h; y++) {
+    final row = y * w * 4;
+    for (var x = 0; x < w; x++) {
+      if (pixels[row + x * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  final padX = math.max(1, (w * .005).round());
+  final padY = math.max(1, (h * .005).round());
+  return Rect.fromLTRB(
+    (minX - padX).clamp(0, w - 1).toDouble(),
+    (minY - padY).clamp(0, h - 1).toDouble(),
+    (maxX + 1 + padX).clamp(1, w).toDouble(),
+    (maxY + 1 + padY).clamp(1, h).toDouble(),
+  );
+}
+
+class _AlphaCropPainter extends CustomPainter {
+  final ui.Image image;
+  final Rect src;
+  _AlphaCropPainter(this.image, this.src);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || src.isEmpty) return;
+    final scale = math.max(size.width / src.width, size.height / src.height);
+    final dst = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: src.width * scale,
+      height: src.height * scale,
+    );
+    canvas.drawImageRect(image, src, dst, Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AlphaCropPainter old) => old.image != image || old.src != src;
+}
+
+/// Small translucent "more" affordance over a grid thumbnail. Replaced by
+/// [CheckCircle] while the grid is in selection mode.
+class _CardMoreButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _CardMoreButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: .30),
+            shape: BoxShape.circle,
+          ),
+          child: const Center(child: SfIcon('ellipsis', size: 15, color: Colors.white)),
+        ),
       ),
     );
   }
@@ -273,17 +444,27 @@ class CheckCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Over a thumbnail (`solid`), the unchecked mark is a translucent white
+    // glass disc rather than a dark blob — it reads on both light and dark
+    // images and matches the accent ring used on list rows.
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? AppColors.accent : (solid ? Colors.black.withValues(alpha: .35) : Colors.transparent),
+        color: selected
+            ? AppColors.accent
+            : (solid ? Colors.white.withValues(alpha: .30) : Colors.transparent),
         border: Border.all(
-          color: selected ? AppColors.accent : (solid ? Colors.white.withValues(alpha: .8) : AppColors.accent),
-          width: 1.5,
+          color: selected
+              ? AppColors.accent
+              : (solid ? Colors.white.withValues(alpha: .92) : AppColors.accent),
+          width: solid && !selected ? 2 : 1.5,
         ),
+        boxShadow: solid && !selected
+            ? [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 6, offset: const Offset(0, 1))]
+            : null,
       ),
       child: selected ? Center(child: SfIcon('check', size: size * 0.6, color: Colors.white)) : null,
     );

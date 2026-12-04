@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 import 'package:gal/gal.dart';
 
 import '../models/models.dart';
@@ -248,19 +249,28 @@ class TransferService {
 
   /// Opens a non-image file in the system viewer, downloading it to a
   /// temporary folder first when it is not there yet.
-  Future<String?> openWithSystem(DriveFile f, {void Function(int)? onProgress}) async {
+  Future<String?> openWithSystem(DriveFile f, {void Function(int)? onProgress, CancelToken? cancelToken}) async {
     final dir = await openDir();
     final dest = '${dir.path}/${_safeName(f.name)}';
     final existing = File(dest);
     if (!await existing.exists()) {
       onProgress?.call(0);
-      await state.api.downloadFile(
-        f.downloadUrl ?? f.url,
-        dest,
-        onProgress: (received, total) {
-          if (total > 0) onProgress?.call((received / total * 100).round());
-        },
-      );
+      try {
+        await state.api.downloadFile(
+          f.downloadUrl ?? f.url,
+          dest,
+          cancelToken: cancelToken,
+          onProgress: (received, total) {
+            if (total > 0) onProgress?.call((received / total * 100).round());
+          },
+        );
+      } catch (_) {
+        // Cancelled or failed — never leave a half-written file behind.
+        try {
+          if (await existing.exists()) await existing.delete();
+        } catch (_) {}
+        rethrow;
+      }
     }
     return dest;
   }

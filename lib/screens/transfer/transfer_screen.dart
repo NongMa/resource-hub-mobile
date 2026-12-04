@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/glass.dart';
-import '../../widgets/sf_icon.dart';
 import '../../widgets/transfer_list.dart';
 
-/// 上传中心 — iOS 27 style: large title, frosted grouped cards, generous
-/// spacing and a 44pt help button. The queue itself is [TransferList].
+/// 传输中心 — uploads and downloads in one place. iOS 27 style: large title,
+/// frosted grouped card, generous spacing and a 44pt help button. The queues
+/// themselves are [TransferList].
 class TransferScreen extends StatelessWidget {
   const TransferScreen({super.key});
 
@@ -17,12 +18,10 @@ class TransferScreen extends StatelessWidget {
       children: [
         // iOS 27 large-title header with a single 44pt tool button.
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 14, 6),
+          padding: const EdgeInsets.fromLTRB(18, 10, 14, 4),
           child: Row(
             children: [
-              const SizedBox(width: 38, height: 38, child: Center(child: SfIcon('upload', size: 22, color: AppColors.accent))),
-              const SizedBox(width: 12),
-              Text('上传中心', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: t.ink, height: 1.1, letterSpacing: -0.5)),
+              Text('传输中心', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: t.ink, height: 1.1, letterSpacing: -0.5)),
               const Spacer(),
               GlassCircleButton('info', size: 44, onTap: () => showGlassSheet<void>(
                 context,
@@ -44,7 +43,7 @@ class TransferScreen extends StatelessWidget {
               SoftCard(
                 radius: 20,
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                child: TransferList(showHeader: false),
+                child: TransferList(showHeader: false, onEmptyAction: () => context.go('/home')),
               ),
             ],
           ),

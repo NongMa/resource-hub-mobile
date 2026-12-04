@@ -13,7 +13,8 @@ import 'sf_icon.dart';
 /// sheet that wants to surface it. Watches [AppState] itself.
 class TransferList extends StatelessWidget {
   final bool showHeader;
-  const TransferList({super.key, this.showHeader = true});
+  final VoidCallback? onEmptyAction;
+  const TransferList({super.key, this.showHeader = true, this.onEmptyAction});
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +33,7 @@ class TransferList extends StatelessWidget {
               const SfIcon('upload', size: 18, color: AppColors.accent),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('上传中心', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: t.ink)),
+                child: Text('传输中心', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: t.ink)),
               ),
               if (uploads.isNotEmpty)
                 TextButton(
@@ -44,14 +45,38 @@ class TransferList extends StatelessWidget {
           ),
         if (uploads.isEmpty && downloads.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
+            padding: const EdgeInsets.symmetric(vertical: 26),
             child: Column(
               children: [
-                SfIcon('upload', size: 40, color: t.dim),
-                const SizedBox(height: 10),
-                Text('还没有上传或下载任务', style: TextStyle(fontSize: 14, color: t.muted)),
-                const SizedBox(height: 4),
-                Text('从文件页上传，或下载文件后在这里查看进度', style: TextStyle(fontSize: 12, color: t.dim)),
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: .12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(child: SfIcon('upload', size: 26, color: AppColors.accent)),
+                ),
+                const SizedBox(height: 12),
+                Text('还没有上传或下载任务', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.ink)),
+                const SizedBox(height: 5),
+                Text(
+                  '从文件页上传，或下载文件后在这里查看进度',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: t.dim, height: 1.4),
+                ),
+                if (onEmptyAction != null) ...[
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: onEmptyAction,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    child: const Text('去文件页'),
+                  ),
+                ],
               ],
             ),
           )
@@ -61,28 +86,45 @@ class TransferList extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ...uploads.map((u) => _TransferItem(state: state, item: u)),
+                if (uploads.isNotEmpty) ...[
+                  _QueueHeader(label: '上传任务', t: t, onClear: state.clearFinishedUploads),
+                  ...uploads.map((u) => _TransferItem(state: state, item: u)),
+                ],
                 if (downloads.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-                    child: Row(
-                      children: [
-                        Text('下载任务', style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: state.clearFinishedDownloads,
-                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                          child: const Text('清空已结束', style: TextStyle(fontSize: 13)),
-                        ),
-                      ],
-                    ),
-                  ),
+                  if (uploads.isNotEmpty) const SizedBox(height: 10),
+                  _QueueHeader(label: '下载任务', t: t, onClear: state.clearFinishedDownloads),
                   ...downloads.map((d) => _TransferItem(state: state, item: d)),
                 ],
               ],
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Small caption above each queue section, with its own "clear finished".
+class _QueueHeader extends StatelessWidget {
+  final String label;
+  final GlassTokens t;
+  final VoidCallback onClear;
+  const _QueueHeader({required this.label, required this.t, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+      child: Row(
+        children: [
+          Text(label, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          TextButton(
+            onPressed: onClear,
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+            child: const Text('清空已结束', style: TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
     );
   }
 }

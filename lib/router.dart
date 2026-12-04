@@ -10,6 +10,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/profile/profile_screen.dart';
+import 'screens/settings/change_password_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/transfer/transfer_screen.dart';
@@ -44,6 +45,7 @@ GoRouter buildRouter(AppState state) => GoRouter(
         // Settings is a pushed secondary page — outside the ShellRoute so it
         // has no tab bar (iOS navigation stack).
         GoRoute(path: '/settings', pageBuilder: (c, s) => _fade(c, s, const SettingsScreen())),
+        GoRoute(path: '/password', pageBuilder: (c, s) => _fade(c, s, const ChangePasswordScreen())),
         ShellRoute(
           // A path-less ShellRoute's `matchedLocation` is just "/"; the full
           // location lives on `uri`. Tab highlight + sidebar depend on it.
@@ -98,7 +100,9 @@ class MainShell extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               GlassSideBar(location: location),
-              SafeArea(child: child),
+              // The content must be flexible: a Row gives non-flex children
+              // unbounded width, which made the page overflow by Infinity.
+              Expanded(child: SafeArea(child: child)),
             ],
           ),
         ),
@@ -147,13 +151,13 @@ class _PhoneTabBar extends StatelessWidget {
         iconBuilder: (_, g) => SfIcon('list', size: g.size, color: g.color),
       ),
       LiquidGlassTabBarItem(
-        label: '上传',
+        label: '传输',
         iconBuilder: (_, g) => Selector<AppState, int>(
           selector: (context, s) => s.activeUploads,
           builder: (context, active, _) => Stack(
             clipBehavior: Clip.none,
             children: [
-              SfIcon('upload', size: g.size, color: g.color),
+              SfIcon('sort', size: g.size, color: g.color),
               if (active > 0)
                 Positioned(
                   right: -9,
@@ -197,15 +201,18 @@ class _PhoneTabBar extends StatelessWidget {
         selectedColor: AppColors.accent,
         unselectedColor: t.muted,
         iconSize: 22,
-        labelFontSize: 11,
+        labelFontSize: 12,
         axis: Axis.vertical,
         iconLabelGap: 4,
       ),
-      pillStyle: const LiquidGlassTabPillStyle(
+      pillStyle: LiquidGlassTabPillStyle(
         mode: LiquidGlassPillMode.impellerOnly,
         animated: true,
+        // Default pill is a light grey (0x46AEAEB2) tuned for light mode; on
+        // the dark bar it reads as a bright white slab. Tint it accent-blue.
+        color: t.isDark ? const Color(0x335B8CFF) : const Color(0x46AEAEB2),
       ),
-      style: const LiquidGlassStyle(
+      style: LiquidGlassStyle(
         shape: LiquidGlassShape.continuousRoundedRectangle(cornerRadius: 22),
         specular: LiquidGlassLight.specular(thickness: 6.5, intensity: 1.7, spread: 0.6),
         glow: LiquidGlassLight.glow(angle: 129, thickness: 10, intensity: 0.9),
@@ -214,8 +221,10 @@ class _PhoneTabBar extends StatelessWidget {
         dispersion: 1.6,
         saturation: 1.7,
         blur: 14,
-        color: Color(0x73FFFFFF),
-        shadow: LiquidGlassShadow(blur: 28, opacity: 0.16),
+        // Light: white frosted glass. Dark: a deep ink tint so the bar reads as
+        // dark glass instead of a bright white slab on the dark backdrop.
+        color: t.isDark ? const Color(0x59121A2E) : const Color(0x73FFFFFF),
+        shadow: LiquidGlassShadow(blur: 28, opacity: t.isDark ? 0.42 : 0.16),
         liteGlass: false,
       ),
       width: MediaQuery.sizeOf(context).width - 28,

@@ -23,6 +23,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _busy = false;
 
   Future<String?> _sendCode() async {
+    if (!context.read<AppState>().serverConfigured) return '请先返回登录页配置服务器地址';
     if (_email.text.trim().isEmpty) return '请输入邮箱';
     try {
       final r = await context.read<AppState>().api
@@ -35,6 +36,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
+    if (!context.read<AppState>().serverConfigured) return;
     if (_invite.text.trim().isEmpty ||
         _email.text.trim().isEmpty ||
         _code.text.trim().isEmpty) {
@@ -89,53 +91,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final configured = context.watch<AppState>().serverConfigured;
     return AuthScaffold(
       title: '注册账号',
       subtitle: '使用授权码和邮箱验证码创建账号',
+      footer: Center(
+        child: TextButton(
+          onPressed: () => context.go('/login'),
+          child: const Text('已有账号？去登录'),
+        ),
+      ),
       children: [
-        TextField(
+        AuthField(
           controller: _invite,
-          decoration: const InputDecoration(labelText: '授权码'),
+          label: '授权码',
+          hint: '请输入授权码',
+          icon: 'key',
         ),
-        const SizedBox(height: 12),
-        TextField(
+        const SizedBox(height: 14),
+        AuthField(
           controller: _name,
-          decoration: const InputDecoration(
-            labelText: '昵称（可选）',
-            hintText: '你的显示名称',
-          ),
+          label: '昵称（可选）',
+          hint: '你的显示名称',
+          icon: 'person',
         ),
-        const SizedBox(height: 12),
-        TextField(
+        const SizedBox(height: 14),
+        AuthField(
           controller: _email,
+          label: '邮箱',
+          hint: 'name@example.com',
+          icon: 'person',
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: '邮箱'),
         ),
-        const SizedBox(height: 12),
-        EmailCodeField(controller: _code, send: _sendCode),
-        const SizedBox(height: 12),
-        TextField(
+        const SizedBox(height: 14),
+        EmailCodeField(
+          controller: _code,
+          send: _sendCode,
+          enabled: configured,
+          disabledHint: '请先返回登录页配置服务器地址',
+        ),
+        const SizedBox(height: 14),
+        AuthField(
           controller: _pass,
-          obscureText: true,
-          decoration: const InputDecoration(
-            labelText: '密码',
-            hintText: '至少 6 位',
-          ),
+          label: '密码',
+          hint: '至少 6 位',
+          icon: 'key',
+          obscure: true,
         ),
-        const SizedBox(height: 12),
-        TextField(
+        const SizedBox(height: 14),
+        AuthField(
           controller: _confirm,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: '确认密码'),
+          label: '确认密码',
+          hint: '再次输入密码',
+          icon: 'key',
+          obscure: true,
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          AuthError(_error!),
         ],
         const SizedBox(height: 18),
-        FilledButton(
-          onPressed: _busy ? null : _register,
-          child: Text(_busy ? '注册中…' : '注册'),
+        withDisabledHint(
+          enabled: configured,
+          hint: '请先返回登录页配置服务器地址',
+          child: FilledButton(
+            onPressed: (_busy || !configured) ? null : _register,
+            child: Text(_busy ? '注册中…' : '注册'),
+          ),
         ),
       ],
     );

@@ -13,7 +13,6 @@ const _prefsMaxDownloads = 'max_downloads';
 const _prefsMaxUploads = 'max_uploads';
 const _prefsViewMode = 'view_mode';
 const _prefsTheme = 'theme_mode';
-const _prefsQuickUpload = 'quick_upload';
 const _prefsWifiOnly = 'wifi_only';
 const _sessionKey = 'nongma_session';
 
@@ -26,8 +25,17 @@ class AppState extends ChangeNotifier {
   bool _ready = false;
   bool get ready => _ready;
 
-  String _baseUrl = 'https://your-app.example.com/';
+  static const defaultBaseUrl = 'https://your-app.example.com/';
+
+  String _baseUrl = defaultBaseUrl;
   String get baseUrl => _baseUrl;
+
+  /// Whether the user has pointed the app at their own deployment. The
+  /// placeholder address cannot serve login / register / reset requests.
+  bool get serverConfigured {
+    final u = _baseUrl.trim();
+    return u.isNotEmpty && u != defaultBaseUrl;
+  }
 
   bool _loggedIn = false;
   bool get loggedIn => _loggedIn;
@@ -49,6 +57,12 @@ class AppState extends ChangeNotifier {
 
   final List<DriveFile> _files = [];
   List<DriveFile> get files => List.unmodifiable(_files);
+
+  /// The folder whose contents [_files] currently belongs to. While a folder
+  /// switch is in flight this differs from [currentFolder], which lets the UI
+  /// show a skeleton immediately instead of stale rows from the old folder.
+  String _filesFolder = '';
+  String get filesFolder => _filesFolder;
 
   final List<DriveFolder> _folders = [];
   List<DriveFolder> get folders => List.unmodifiable(_folders);
@@ -80,8 +94,6 @@ class AppState extends ChangeNotifier {
 
   String _themeMode = 'system';
   String get themeMode => _themeMode;
-  bool _quickUpload = true;
-  bool get quickUpload => _quickUpload;
   bool _wifiOnly = false;
   bool get wifiOnly => _wifiOnly;
 
@@ -92,7 +104,6 @@ class AppState extends ChangeNotifier {
     _maxUploads = prefs.getInt(_prefsMaxUploads) ?? 3;
     _viewMode = prefs.getString(_prefsViewMode) ?? 'grid';
     _themeMode = prefs.getString(_prefsTheme) ?? 'system';
-    _quickUpload = prefs.getBool(_prefsQuickUpload) ?? true;
     _wifiOnly = prefs.getBool(_prefsWifiOnly) ?? false;
     api = ApiClient(_baseUrl);
 
@@ -104,8 +115,12 @@ class AppState extends ChangeNotifier {
         ));
       } catch (_) {}
     }
-    _loggedIn = await api.session();
-    if (_loggedIn) await refreshAll();
+    // A cleared server address means "not configured" — skip the session
+    // probe so an empty base URL can never block the splash forever.
+    if (serverConfigured) {
+      _loggedIn = await api.session();
+      if (_loggedIn) await refreshAll();
+    }
     _ready = true;
     notifyListeners();
   }
@@ -116,10 +131,10 @@ class AppState extends ChangeNotifier {
     int? maxUploads,
     String? viewMode,
     String? themeMode,
-    bool? quickUpload,
     bool? wifiOnly,
   }) async {
-    if (baseUrl != null && baseUrl.trim().isNotEmpty) {
+    // Empty is meaningful here: it clears the address back to "unconfigured".
+    if (baseUrl != null) {
       _baseUrl = baseUrl.trim();
       await prefs.setString(_prefsBaseUrl, _baseUrl);
       api.setBase(_baseUrl);
@@ -139,10 +154,6 @@ class AppState extends ChangeNotifier {
     if (themeMode != null) {
       _themeMode = themeMode;
       await prefs.setString(_prefsTheme, themeMode);
-    }
-    if (quickUpload != null) {
-      _quickUpload = quickUpload;
-      await prefs.setBool(_prefsQuickUpload, quickUpload);
     }
     if (wifiOnly != null) {
       _wifiOnly = wifiOnly;
@@ -213,6 +224,7 @@ class AppState extends ChangeNotifier {
       _files
         ..clear()
         ..addAll(list);
+      _filesFolder = _currentFolder;
     } catch (e) {
       _error = e.toString();
     } finally {

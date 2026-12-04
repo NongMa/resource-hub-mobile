@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_state.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/auth_scaffold.dart';
+import '../../widgets/sf_icon.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -22,6 +24,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _busy = false;
 
   Future<String?> _sendCode() async {
+    if (!context.read<AppState>().serverConfigured) return '请先返回登录页配置服务器地址';
     if (_email.text.trim().isEmpty) return '请输入邮箱';
     try {
       final r = await context.read<AppState>().api
@@ -34,6 +37,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _reset() async {
+    if (!context.read<AppState>().serverConfigured) return;
     if (_pass.text.length < 6) {
       setState(() => _error = '密码长度至少为6位');
       return;
@@ -68,6 +72,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         title: '重置成功',
         subtitle: _done!,
         children: [
+          Center(
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.green.withValues(alpha: .12),
+                shape: BoxShape.circle,
+              ),
+              child: const Center(child: SfIcon('check', size: 26, color: AppColors.green)),
+            ),
+          ),
+          const SizedBox(height: 18),
           FilledButton(
             onPressed: () => context.go('/login'),
             child: const Text('返回登录'),
@@ -75,40 +91,59 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ],
       );
     }
+    final configured = context.watch<AppState>().serverConfigured;
     return AuthScaffold(
       title: '忘记密码',
       subtitle: '通过邮箱验证码设置新密码',
+      footer: Center(
+        child: TextButton(
+          onPressed: () => context.go('/login'),
+          child: const Text('想起密码了？去登录'),
+        ),
+      ),
       children: [
-        TextField(
+        AuthField(
           controller: _email,
+          label: '邮箱',
+          hint: 'name@example.com',
+          icon: 'person',
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: '邮箱'),
         ),
-        const SizedBox(height: 12),
-        EmailCodeField(controller: _code, send: _sendCode),
-        const SizedBox(height: 12),
-        TextField(
+        const SizedBox(height: 14),
+        EmailCodeField(
+          controller: _code,
+          send: _sendCode,
+          enabled: configured,
+          disabledHint: '请先返回登录页配置服务器地址',
+        ),
+        const SizedBox(height: 14),
+        AuthField(
           controller: _pass,
-          obscureText: true,
-          decoration: const InputDecoration(
-            labelText: '新密码',
-            hintText: '至少 6 位',
-          ),
+          label: '新密码',
+          hint: '至少 6 位',
+          icon: 'key',
+          obscure: true,
         ),
-        const SizedBox(height: 12),
-        TextField(
+        const SizedBox(height: 14),
+        AuthField(
           controller: _confirm,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: '确认新密码'),
+          label: '确认新密码',
+          hint: '再次输入新密码',
+          icon: 'key',
+          obscure: true,
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          AuthError(_error!),
         ],
         const SizedBox(height: 18),
-        FilledButton(
-          onPressed: _busy ? null : _reset,
-          child: Text(_busy ? '重置中…' : '重置密码'),
+        withDisabledHint(
+          enabled: configured,
+          hint: '请先返回登录页配置服务器地址',
+          child: FilledButton(
+            onPressed: (_busy || !configured) ? null : _reset,
+            child: Text(_busy ? '重置中…' : '重置密码'),
+          ),
         ),
       ],
     );

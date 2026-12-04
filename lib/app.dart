@@ -7,6 +7,21 @@ import 'providers/app_state.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
+/// Bouncing (rubber-band) scroll physics on every platform, with the
+/// Material overscroll glow/stretch suppressed so glass lenses keep working.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
+}
+
 class NongMaApp extends StatefulWidget {
   const NongMaApp({super.key});
 
@@ -48,10 +63,11 @@ class _NongMaAppState extends State<NongMaApp> {
           systemNavigationBarColor: barColor,
           systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
         ),
-        // No stretch overscroll anywhere: it isolates scrollables into their
-        // own compositing layer and blackens any BackdropFilter inside them.
+        // iOS-style rubber-band scrolling everywhere, but without the
+        // stretch/glow indicator (it isolates scrollables into their own
+        // compositing layer and blackens any BackdropFilter inside them).
         child: ScrollConfiguration(
-          behavior: const MaterialScrollBehavior().copyWith(overscroll: false),
+          behavior: const AppScrollBehavior(),
           child: child ?? const SizedBox.shrink(),
         ),
       ),

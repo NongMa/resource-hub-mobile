@@ -41,7 +41,7 @@ class GlassSideBar extends StatelessWidget {
           _Nav(icon: 'list', label: '全部文件', active: active == 'files', onTap: () => context.go('/home')),
           _Nav(
             icon: 'upload',
-            label: '上传中心',
+            label: '传输中心',
             active: false,
             trailing: state.uploads.any((u) => u.status == 'uploading' || u.status == 'queued') ? '${state.uploads.length}' : null,
             onTap: () => context.go('/uploads'),
