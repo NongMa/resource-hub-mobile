@@ -6,13 +6,9 @@
 
 > 截图为演示环境；账号、邮箱、服务地址、文件名等真实信息均已打码。
 
-| 文件 | 传输中心 | 预览 |
+| 文件 | 传输中心 | 我的 |
 | :---: | :---: | :---: |
-| ![文件](docs/screenshots/files.png) | ![传输中心](docs/screenshots/transfer.png) | ![预览](docs/screenshots/preview.png) |
-
-| 我的 | 设置 | 登录 |
-| :---: | :---: | :---: |
-| ![我的](docs/screenshots/profile.png) | ![设置](docs/screenshots/settings.png) | ![登录](docs/screenshots/login.png) |
+| ![文件](docs/screenshots/files.png) | ![传输中心](docs/screenshots/transfer.png) | ![我的](docs/screenshots/profile.png) |
 
 ## 运行
 
@@ -61,4 +57,4 @@ CI 见 [`.github/workflows/android-release.yml`](.github/workflows/android-relea
 
 - 服务端：[NongMa/resource-hub](https://github.com/NongMa/resource-hub)（Next.js + Supabase/PostgreSQL + 七牛云）
 - 桌面端：[NongMa/drive](https://github.com/NongMa/drive)（MyGo 原生 UI）
-- 设计稿：`DESIGN.md`；界面预览：`preview/index.html`；SF Symbols 图标：`assets/sf_symbols/`
+- 设计稿：`DESIGN.md`；SF Symbols 图标：`assets/sf_symbols/`

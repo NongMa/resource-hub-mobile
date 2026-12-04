@@ -46,3 +46,7 @@ app.*.map.json
 
 # Gradle / nested package build artifacts
 **/.gradle/
+
+# Raw device screenshots (contain real account data; only the masked
+# docs/screenshots versions are committed)
+tool/screenshots/raw/
