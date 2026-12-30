@@ -28,6 +28,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final _titleController = GlassLargeTitleController();
   String _versionLabel = 'v0.1.0';
   bool _checkingUpdate = false;
 
@@ -46,152 +47,154 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  void _back(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/profile');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final t = GlassTokens.of(context);
+    final pad = MediaQuery.paddingOf(context);
     return GlassScaffold(
       backgroundColor: t.bg0,
       background: const AppBackdrop(),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // iOS 27 large title with 44pt back and about buttons.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 14, 6),
-              child: Row(
-                children: [
-                  GlassCircleButton(
-                    'back',
-                    size: 44,
-                    onTap: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/profile');
-                      }
-                    },
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '设置',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: t.ink,
-                      height: 1.1,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const Spacer(),
-                  GlassCircleButton('info', size: 44, onTap: () => _showAbout(context)),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
-                children: [
-                  _Section(
-                    title: '连接与传输',
-                    children: [
-                      _Row(
-                        key_: '服务地址',
-                        value: _shortUrl(state.baseUrl),
-                        accent: true,
-                        onTap: () => _editBase(context, state),
-                      ),
-                      _Row(
-                        key_: '下载并发数',
-                        value: '${state.maxDownloads}',
-                        onTap: () =>
-                            _pickNumber(context, state, isDownload: true),
-                      ),
-                      _Row(
-                        key_: '上传并发数',
-                        value: '${state.maxUploads}',
-                        onTap: () =>
-                            _pickNumber(context, state, isDownload: false),
-                      ),
-                      _Row(
-                        key_: '自动下载网络',
-                        value: state.wifiOnly ? '仅 Wi-Fi' : 'Wi-Fi + 蜂窝',
-                        onTap: () => _pickNetwork(context, state),
-                      ),
-                    ],
-                  ),
-                  _Section(
-                    title: '界面',
-                    children: [
-                      _Row(
-                        key_: '外观',
-                        value: _themeLabel(state.themeMode),
-                        icon: _themeIcon(state.themeMode),
-                        onTap: () => _pickTheme(context, state),
-                      ),
-                      GlassListTile(
-                        title: Text(
-                          '默认视图',
-                          style: TextStyle(fontSize: 15, color: t.ink),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              state.viewMode == 'grid' ? '网格' : '列表',
-                              style: TextStyle(fontSize: 14, color: t.dim),
-                            ),
-                            const SizedBox(width: 8),
-                            GlassSwitch(
-                              value: state.viewMode == 'grid',
-                              activeColor: AppColors.accent,
-                              onChanged: (v) => state.saveSettings(
-                                viewMode: v ? 'grid' : 'list',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const _CacheGroup(),
-                  _Section(
-                    title: '账号',
-                    children: [
-                      _Row(
-                        key_: '修改密码',
-                        chevron: true,
-                        onTap: () => context.push('/password'),
-                      ),
-                      _Row(
-                        key_: '退出登录',
-                        danger: true,
-                        onTap: () => _confirmLogout(context, state),
-                      ),
-                    ],
-                  ),
-                  _Section(
-                    title: '关于',
-                    children: [
-                      if (_isAndroid)
-                        _Row(
-                          key_: '检查更新',
-                          value: _checkingUpdate ? '检查中…' : null,
-                          chevron: true,
-                          onTap: _checkingUpdate ? null : _checkUpdate,
-                        ),
-                      _Row(
-                        key_: '版本',
-                        value: _versionLabel,
-                        chevron: true,
-                        onTap: () => _showAbout(context),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+      appBar: GlassAppBar(
+        title: Text(
+          '设置',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.ink),
         ),
+        leading: GlassCircleButton('back', size: 44, onTap: () => _back(context)),
+        actions: [
+          GlassCircleButton('info', size: 44, onTap: () => _showAbout(context)),
+        ],
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        largeTitleController: _titleController,
+      ),
+      body: CustomScrollView(
+        controller: _titleController.scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: pad.top + 44)),
+          GlassLargeTitle(
+            text: '设置',
+            controller: _titleController,
+            color: t.ink,
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(18 + pad.left, 0, 18 + pad.right, 48 + pad.bottom),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _Section(
+                  title: '连接与传输',
+                  children: [
+                    _Row(
+                      key_: '服务地址',
+                      value: _shortUrl(state.baseUrl),
+                      accent: true,
+                      onTap: () => _editBase(context, state),
+                    ),
+                    _Row(
+                      key_: '下载并发数',
+                      value: '${state.maxDownloads}',
+                      onTap: () =>
+                          _pickNumber(context, state, isDownload: true),
+                    ),
+                    _Row(
+                      key_: '上传并发数',
+                      value: '${state.maxUploads}',
+                      onTap: () =>
+                          _pickNumber(context, state, isDownload: false),
+                    ),
+                    _Row(
+                      key_: '自动下载网络',
+                      value: state.wifiOnly ? '仅 Wi-Fi' : 'Wi-Fi + 蜂窝',
+                      onTap: () => _pickNetwork(context, state),
+                    ),
+                  ],
+                ),
+                _Section(
+                  title: '界面',
+                  children: [
+                    _Row(
+                      key_: '外观',
+                      value: _themeLabel(state.themeMode),
+                      icon: _themeIcon(state.themeMode),
+                      onTap: () => _pickTheme(context, state),
+                    ),
+                    GlassListTile(
+                      title: Text(
+                        '默认视图',
+                        style: TextStyle(fontSize: 15, color: t.ink),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            state.viewMode == 'grid' ? '网格' : '列表',
+                            style: TextStyle(fontSize: 14, color: t.dim),
+                          ),
+                          const SizedBox(width: 8),
+                          GlassSwitch(
+                            value: state.viewMode == 'grid',
+                            activeColor: AppColors.accent,
+                            onChanged: (v) => state.saveSettings(
+                              viewMode: v ? 'grid' : 'list',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const _CacheGroup(),
+                _Section(
+                  title: '账号',
+                  children: [
+                    _Row(
+                      key_: '修改密码',
+                      chevron: true,
+                      onTap: () => context.push('/password'),
+                    ),
+                    _Row(
+                      key_: '退出登录',
+                      danger: true,
+                      onTap: () => _confirmLogout(context, state),
+                    ),
+                  ],
+                ),
+                _Section(
+                  title: '关于',
+                  children: [
+                    if (_isAndroid)
+                      _Row(
+                        key_: '检查更新',
+                        value: _checkingUpdate ? '检查中…' : null,
+                        chevron: true,
+                        onTap: _checkingUpdate ? null : _checkUpdate,
+                      ),
+                    _Row(
+                      key_: '版本',
+                      value: _versionLabel,
+                      chevron: true,
+                      onTap: () => _showAbout(context),
+                    ),
+                  ],
+                ),
+              ]),
+            ),
+          ),
+        ],
       ),
     );
   }

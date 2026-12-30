@@ -78,15 +78,43 @@ Page<void> _fade(BuildContext context, GoRouterState state, Widget child) =>
 
 /// The signed-in shell: gradient backdrop, the current page, and the floating
 /// glass tab bar (phone) or the glass sidebar (iPad / wide).
-class MainShell extends StatelessWidget {
+///
+/// Pages run edge-to-edge behind the status bar; each page's own
+/// [GlassAppBar] handles the top safe area and the iOS 27 scroll-under blur.
+class MainShell extends StatefulWidget {
   final Widget child;
   final String location;
   const MainShell({super.key, required this.child, required this.location});
 
   @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  // iOS 26/27 tab bar behaviour: the floating pill minimizes to the selected
+  // tab's circle while scrolling down and springs back on scroll up.
+  final _minimize = GlassTabBarMinimizeController(
+    behavior: GlassBarMinimizeBehavior.onScrollDown,
+  );
+
+  @override
+  void dispose() {
+    _minimize.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int i) {
+    _minimize.expand();
+    if (i == 0) context.go('/home');
+    if (i == 1) context.go('/uploads');
+    if (i == 2) context.go('/profile');
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final location = widget.location;
     final index = location.startsWith('/uploads')
         ? 1
         : (location.startsWith('/profile') || location.startsWith('/settings') ? 2 : 0);
@@ -101,7 +129,7 @@ class MainShell extends StatelessWidget {
             GlassSideBar(location: location),
             // The content must be flexible: a Row gives non-flex children
             // unbounded width, which made the page overflow by Infinity.
-            Expanded(child: SafeArea(child: child)),
+            Expanded(child: widget.child),
           ],
         ),
       );
@@ -116,14 +144,20 @@ class MainShell extends StatelessWidget {
       backgroundColor: t.bg0,
       background: const AppBackdrop(),
       bottomEdgeFade: false,
-      body: SafeArea(bottom: false, child: child),
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          _minimize.handleNotification(n);
+          return false;
+        },
+        child: widget.child,
+      ),
       bottomBar: AnimatedOpacity(
         opacity: keyboardUp ? 0 : 1,
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
         child: IgnorePointer(
           ignoring: keyboardUp,
-          child: GlassTabBar.bottom(
+          child: GlassTabBar.minimizable(
             tabs: [
               GlassTab(
                 icon: SfIcon('list', size: 24),
@@ -139,11 +173,9 @@ class MainShell extends StatelessWidget {
               ),
             ],
             selectedIndex: index,
-            onTabSelected: (i) {
-              if (i == 0) context.go('/home');
-              if (i == 1) context.go('/uploads');
-              if (i == 2) context.go('/profile');
-            },
+            onTabSelected: _selectTab,
+            minimizeController: _minimize,
+            onMinimizedTabTap: _minimize.expand,
             selectedIconColor: AppColors.accent,
             unselectedIconColor: t.muted,
             selectedLabelColor: AppColors.accent,

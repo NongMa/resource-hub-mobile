@@ -45,9 +45,12 @@ class _FileListSkeletonState extends State<FileListSkeleton>
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final Widget body;
+    // Shrink-wrapped so the skeleton can live inside a CustomScrollView
+    // sliver alongside the page's large title and toolbar.
     if (widget.grid) {
       body = GridView.builder(
         physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: widget.columns,
@@ -61,6 +64,7 @@ class _FileListSkeletonState extends State<FileListSkeleton>
     } else {
       body = ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
         itemCount: 7,
         itemBuilder: (_, _) => _SkeletonRow(t: t),

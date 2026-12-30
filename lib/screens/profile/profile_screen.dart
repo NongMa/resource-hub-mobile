@@ -27,6 +27,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _name = TextEditingController();
+  final _titleController = GlassLargeTitleController();
   String? _error;
   bool _busy = false;
   int _avatarVersion = 0;
@@ -43,6 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _titleController.dispose();
     super.dispose();
   }
 
@@ -148,39 +150,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final state = context.watch<AppState>();
     final p = state.profile;
     final t = GlassTokens.of(context);
-    return Column(
+    final pad = MediaQuery.paddingOf(context);
+    return Stack(
       children: [
-        // iOS 27 large-title header — no cramped nav bar on the profile tab.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 14, 4),
-          child: Row(
-            children: [
-              Text('我的', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: t.ink, height: 1.1, letterSpacing: -0.5)),
-              const Spacer(),
-              GlassCircleButton('gear', size: 44, onTap: () => context.push('/settings')),
+        Positioned.fill(
+          child: CustomScrollView(
+            controller: _titleController.scrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverToBoxAdapter(child: SizedBox(height: pad.top + 44)),
+              GlassLargeTitle(
+                text: '我的',
+                controller: _titleController,
+                color: t.ink,
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(18 + pad.left, 0, 18 + pad.right, 110 + pad.bottom),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    _hero(p, state, t),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(_error!, style: const TextStyle(fontSize: 13, color: AppColors.red)),
+                      ),
+                    const SizedBox(height: 18),
+                    _Section(title: '个人资料', children: [
+                      _Field(label: '昵称', controller: _name, icon: 'person', hint: '输入昵称'),
+                      const SizedBox(height: 8),
+                      PrimaryButton(
+                        _busy ? '保存中…' : '保存资料',
+                        onPressed: _busy ? null : _saveName,
+                      ),
+                    ]),
+                  ]),
+                ),
+              ),
             ],
           ),
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
-            children: [
-              _hero(p, state, t),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(_error!, style: const TextStyle(fontSize: 13, color: AppColors.red)),
-                ),
-              const SizedBox(height: 18),
-              _Section(title: '个人资料', children: [
-                _Field(label: '昵称', controller: _name, icon: 'person', hint: '输入昵称'),
-                const SizedBox(height: 8),
-                PrimaryButton(
-                  _busy ? '保存中…' : '保存资料',
-                  onPressed: _busy ? null : _saveName,
-                ),
-              ]),
-            ],
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: GlassIsolationScope(
+            isolated: true,
+            defaultQuality: GlassQuality.premium,
+            child: GlassAppBar(
+              title: Text(
+                '我的',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                GlassCircleButton('gear', size: 44, onTap: () => context.push('/settings')),
+              ],
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              largeTitleController: _titleController,
+            ),
           ),
         ),
       ],

@@ -24,6 +24,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _old = TextEditingController();
   final _new = TextEditingController();
   final _confirm = TextEditingController();
+  final _titleController = GlassLargeTitleController();
   bool _busy = false;
 
   @override
@@ -31,6 +32,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     _old.dispose();
     _new.dispose();
     _confirm.dispose();
+    _titleController.dispose();
     super.dispose();
   }
 
@@ -55,86 +57,84 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
+    final pad = MediaQuery.paddingOf(context);
     return GlassScaffold(
       backgroundColor: t.bg0,
       background: const AppBackdrop(),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 14, 6),
-              child: Row(
-                children: [
-                  GlassCircleButton('back', size: 44, onTap: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/settings');
-                    }
-                  }),
-                  const SizedBox(width: 10),
-                  Text(
-                    '修改密码',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: t.ink,
-                      height: 1.1,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
-                children: [
-                  GlassGroupedSection(
-                    surfaceStyle: GlassSurfaceStyle.solid,
-                    margin: EdgeInsets.zero,
-                    header: Text(
-                      '账号安全'.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: t.muted,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _Field(label: '当前密码', controller: _old, hint: '请输入当前密码'),
-                            const SizedBox(height: 10),
-                            _Field(label: '新密码', controller: _new, hint: '至少 6 位'),
-                            const SizedBox(height: 10),
-                            _Field(label: '确认新密码', controller: _confirm, hint: '再次输入新密码'),
-                            const SizedBox(height: 14),
-                            PrimaryButton(
-                              _busy ? '修改中…' : '修改密码',
-                              onPressed: _busy ? null : _submit,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                    child: Text(
-                      '修改成功后，其他设备上的登录状态不受影响。',
-                      style: TextStyle(fontSize: 12, color: t.muted),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+      appBar: GlassAppBar(
+        title: Text(
+          '修改密码',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.ink),
         ),
+        leading: GlassCircleButton('back', size: 44, onTap: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/settings');
+          }
+        }),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        largeTitleController: _titleController,
+      ),
+      body: CustomScrollView(
+        controller: _titleController.scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: pad.top + 44)),
+          GlassLargeTitle(
+            text: '修改密码',
+            controller: _titleController,
+            color: t.ink,
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(18 + pad.left, 0, 18 + pad.right, 40 + pad.bottom),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                GlassGroupedSection(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  margin: EdgeInsets.zero,
+                  header: Text(
+                    '账号安全'.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: t.muted,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Field(label: '当前密码', controller: _old, hint: '请输入当前密码'),
+                          const SizedBox(height: 10),
+                          _Field(label: '新密码', controller: _new, hint: '至少 6 位'),
+                          const SizedBox(height: 10),
+                          _Field(label: '确认新密码', controller: _confirm, hint: '再次输入新密码'),
+                          const SizedBox(height: 14),
+                          PrimaryButton(
+                            _busy ? '修改中…' : '修改密码',
+                            onPressed: _busy ? null : _submit,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                  child: Text(
+                    '修改成功后，其他设备上的登录状态不受影响。',
+                    style: TextStyle(fontSize: 12, color: t.muted),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ],
       ),
     );
   }

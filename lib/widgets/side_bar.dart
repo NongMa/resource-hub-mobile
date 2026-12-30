@@ -26,73 +26,86 @@ class GlassSideBar extends StatelessWidget {
         color: t.glass,
         border: Border(right: BorderSide(color: t.line)),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: SafeArea(
+        bottom: false,
+        right: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AppLogo(size: 34),
-              const SizedBox(width: 10),
-              Text('NongMa Drive', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.ink)),
+              Row(
+                children: [
+                  const AppLogo(size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'NongMa Drive',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.ink),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              _Nav(icon: 'list', label: '全部文件', active: active == 'files', onTap: () => context.go('/home')),
+              _Nav(
+                icon: 'upload',
+                label: '传输中心',
+                active: false,
+                trailing: state.uploads.any((u) => u.status == 'uploading' || u.status == 'queued') ? '${state.uploads.length}' : null,
+                onTap: () => context.go('/uploads'),
+              ),
+              _Nav(icon: 'person', label: '个人资料', active: active == 'profile', onTap: () => context.go('/profile')),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 0, 6),
+                child: Text('文件夹', style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final f in roots)
+                      _Nav(
+                        icon: 'chevron',
+                        label: f.name,
+                        sub: true,
+                        active: state.currentFolder == f.id,
+                        onTap: () => context.read<AppState>().openFolder(f.id, name: f.name),
+                      ),
+                    if (roots.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(26, 6, 0, 6),
+                        child: Text('暂无文件夹', style: TextStyle(fontSize: 13, color: t.dim)),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.only(top: 12),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: t.line))),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Nav(icon: 'gear', label: '设置', active: active == 'settings', onTap: () => context.go('/settings')),
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        '已登录 ${state.profile?.name ?? state.profile?.email ?? ''}',
+                        style: TextStyle(fontSize: 12, color: t.dim),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 24),
-          _Nav(icon: 'list', label: '全部文件', active: active == 'files', onTap: () => context.go('/home')),
-          _Nav(
-            icon: 'upload',
-            label: '传输中心',
-            active: false,
-            trailing: state.uploads.any((u) => u.status == 'uploading' || u.status == 'queued') ? '${state.uploads.length}' : null,
-            onTap: () => context.go('/uploads'),
-          ),
-          _Nav(icon: 'person', label: '个人资料', active: active == 'profile', onTap: () => context.go('/profile')),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 0, 6),
-            child: Text('文件夹', style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                for (final f in roots)
-                  _Nav(
-                    icon: 'chevron',
-                    label: f.name,
-                    sub: true,
-                    active: state.currentFolder == f.id,
-                    onTap: () => context.read<AppState>().openFolder(f.id, name: f.name),
-                  ),
-                if (roots.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 6, 0, 6),
-                    child: Text('暂无文件夹', style: TextStyle(fontSize: 13, color: t.dim)),
-                  ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.only(top: 12),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: t.line))),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Nav(icon: 'gear', label: '设置', active: active == 'settings', onTap: () => context.go('/settings')),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Text(
-                    '已登录 ${state.profile?.name ?? state.profile?.email ?? ''}',
-                    style: TextStyle(fontSize: 12, color: t.dim),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

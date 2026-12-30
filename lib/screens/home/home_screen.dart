@@ -32,8 +32,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  final _titleController = GlassLargeTitleController();
   Timer? _debounce;
   bool _searchVisible = false;
+  String _lastFolder = '';
 
   @override
   void initState() {
@@ -54,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _debounce?.cancel();
     _search.dispose();
     _searchFocus.dispose();
+    _titleController.dispose();
     super.dispose();
   }
 
@@ -63,6 +66,8 @@ class _HomeScreenState extends State<HomeScreen> {
       // Entering search exits any active multi-select; the two modes are
       // mutually exclusive (the batch bar would cover the search field).
       context.read<AppState>().clearSelection();
+      final c = _titleController.scrollController;
+      if (c.hasClients) c.jumpTo(0);
       _searchFocus.requestFocus();
     } else {
       _search.clear();
@@ -79,26 +84,69 @@ class _HomeScreenState extends State<HomeScreen> {
     final state = context.watch<AppState>();
     final t = GlassTokens.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final inset = MediaQuery.paddingOf(context).bottom;
+    final pad = MediaQuery.paddingOf(context);
     final selecting = state.selected.isNotEmpty;
+    final inFolder = state.crumbs.isNotEmpty;
+    final title = inFolder ? state.crumbs.last.name : (wide ? 'NongMa Drive' : '全部文件');
 
-    final column = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _appBar(state, t, wide),
-        if (_searchVisible) _searchBar(t),
-        _chips(state),
-        _sectionTitle(state, t),
-        Expanded(child: _content(state, t, wide)),
-      ],
-    );
+    // A folder switch starts a fresh scroll (and collapses state) at the top.
+    if (_lastFolder != state.currentFolder) {
+      _lastFolder = state.currentFolder;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final c = _titleController.scrollController;
+        if (c.hasClients) c.jumpTo(0);
+      });
+    }
 
     return Stack(
       children: [
-        column,
+        Positioned.fill(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n.metrics.pixels >= n.metrics.maxScrollExtent - 320) state.loadMore();
+              return false;
+            },
+            child: RefreshIndicator(
+              onRefresh: state.loadFiles,
+              color: AppColors.accent,
+              backgroundColor: Colors.transparent,
+              // No elevation: the raised circle's shadow was reading as a blurry
+              // halo behind the spinner.
+              elevation: 0,
+              strokeWidth: 2.5,
+              displacement: 48,
+              child: CustomScrollView(
+                controller: _titleController.scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverToBoxAdapter(child: SizedBox(height: pad.top + 44)),
+                  GlassLargeTitle(
+                    text: title,
+                    controller: _titleController,
+                    color: t.ink,
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+                    searchBarPadding: EdgeInsets.fromLTRB(18 + pad.left, 2, 18 + pad.right, 10),
+                    searchBar: _searchVisible ? _searchBar(t) : null,
+                  ),
+                  SliverToBoxAdapter(child: _chips(state)),
+                  SliverToBoxAdapter(child: _sectionTitle(state, t)),
+                  ..._contentSlivers(state, t, pad),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _appBar(t, wide, title, inFolder, state),
+        ),
         if (selecting)
           Positioned(
-            left: 14, right: 14, bottom: 92 + inset,
+            left: 14, right: 14, bottom: 92 + pad.bottom,
             child: _batchBar(state, t),
           ),
         if (!wide)
@@ -106,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
             right: 16,
             // Lift it clear of the floating glass tab bar (60px + bottom
             // inset + margin) — otherwise the tab bar paints over it.
-            bottom: 104 + inset,
+            bottom: 104 + pad.bottom,
             child: ValueListenableBuilder<bool>(
               valueListenable: keyboardVisible,
               builder: (_, keyboardUp, _) => AnimatedOpacity(
@@ -124,79 +172,64 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _appBar(AppState state, GlassTokens t, bool wide) {
-    final inFolder = state.crumbs.isNotEmpty;
-    return Padding(
-      // iOS 27 large-title navigation bar: generous breathing room above the
-      // title, compact glass tool buttons pinned to the trailing edge.
-      padding: const EdgeInsets.fromLTRB(18, 10, 14, 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (inFolder) ...[
-            GlassCircleButton('back', size: 44, onTap: state.openParentFolder),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Text(
-              inFolder ? state.crumbs.last.name : (wide ? 'NongMa Drive' : '全部文件'),
-              style: TextStyle(
-                fontSize: wide ? 30 : 28,
-                fontWeight: FontWeight.w800,
-                color: t.ink,
-                height: 1.12,
-                letterSpacing: -0.5,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (wide) ...[
-            GlassCircleButton('plus', size: 44, onTap: _pickUpload),
-            const SizedBox(width: 8),
-          ],
-          // iOS 27: a single, generous 44pt search hit target in the nav bar.
+  /// iOS 27 navigation bar: a scroll-under blurred surface with a hairline,
+  /// a centered inline title that fades in as the large title collapses, and
+  /// 44pt glass tool buttons. Standalone inside the shell's body, so it is
+  /// wrapped in its own premium isolation scope like a scaffold app bar.
+  Widget _appBar(GlassTokens t, bool wide, String title, bool inFolder, AppState state) {
+    return GlassIsolationScope(
+      isolated: true,
+      defaultQuality: GlassQuality.premium,
+      child: GlassAppBar(
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.ink),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        leading: inFolder
+            ? GlassCircleButton('back', size: 44, onTap: state.openParentFolder)
+            : null,
+        actions: [
+          if (wide) GlassCircleButton('plus', size: 44, onTap: _pickUpload),
           GlassCircleButton('search', size: 44, onTap: _toggleSearch),
         ],
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        largeTitleController: _titleController,
       ),
     );
   }
 
   Widget _searchBar(GlassTokens t) {
-    if (!_searchVisible) return const SizedBox.shrink();
-    return Padding(
-      // Match the folder-chip row's 14px side margins so the field lines up
-      // with the rest of the chrome instead of floating wider than it.
-      padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
-      child: GlassSearchBar(
-        controller: _search,
-        focusNode: _searchFocus,
-        placeholder: '搜索文件',
-        height: 44,
-        textStyle: TextStyle(fontSize: 15, color: t.ink),
-        placeholderStyle: TextStyle(fontSize: 15, color: t.muted),
-        searchIconColor: t.muted,
-        clearIconColor: t.muted,
-        cursorColor: AppColors.accent,
-        onChanged: (_) {
-          // Cancel the debounce so its `s.query == text` guard won't swallow
-          // the reload after clearing the query to empty.
-          if (_search.text.isEmpty) {
-            _debounce?.cancel();
-            final s = context.read<AppState>();
-            s.setQuery('');
-            s.loadFiles();
-          }
-        },
-      ),
+    return GlassSearchBar(
+      controller: _search,
+      focusNode: _searchFocus,
+      placeholder: '搜索文件',
+      height: 44,
+      textStyle: TextStyle(fontSize: 15, color: t.ink),
+      placeholderStyle: TextStyle(fontSize: 15, color: t.muted),
+      searchIconColor: t.muted,
+      clearIconColor: t.muted,
+      cursorColor: AppColors.accent,
+      onChanged: (_) {
+        // Cancel the debounce so its `s.query == text` guard won't swallow
+        // the reload after clearing the query to empty.
+        if (_search.text.isEmpty) {
+          _debounce?.cancel();
+          final s = context.read<AppState>();
+          s.setQuery('');
+          s.loadFiles();
+        }
+      },
     );
   }
 
   Widget _chips(AppState state) {
+    final h = MediaQuery.paddingOf(context);
     return SizedBox(
       height: 56,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+        padding: EdgeInsets.fromLTRB(18 + h.left, 4, 18 + h.right, 10),
         scrollDirection: Axis.horizontal,
         itemCount: state.folders.length + 2,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -260,8 +293,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// instead of cramming tiny icons into the section caption.
   Widget _sectionTitle(AppState state, GlassTokens t) {
     final selecting = state.selected.isNotEmpty;
+    final h = MediaQuery.paddingOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 14, 10),
+      padding: EdgeInsets.fromLTRB(18 + h.left, 8, 14 + h.right, 10),
       child: Row(
         children: [
           Text(
@@ -334,7 +368,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _content(AppState state, GlassTokens t, bool wide) {
+  List<Widget> _contentSlivers(AppState state, GlassTokens t, EdgeInsets pad) {
     final list = state.viewMode == 'grid';
     final w = MediaQuery.sizeOf(context).width;
     final cols = w >= 1200 ? 5 : (w >= 900 ? 4 : (w >= 600 ? 3 : 2));
@@ -343,106 +377,120 @@ class _HomeScreenState extends State<HomeScreen> {
     // [_files] still belong to the previous folder until the request lands.
     final switchingFolder = state.filesFolder != state.currentFolder;
     if (switchingFolder || (state.loading && state.files.isEmpty)) {
-      return FileListSkeleton(grid: list, columns: cols, cardHeight: cardH);
+      return [
+        SliverToBoxAdapter(
+          child: FileListSkeleton(grid: list, columns: cols, cardHeight: cardH),
+        ),
+      ];
     }
     if (state.error != null && state.files.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(state.error!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: t.muted)),
-            const SizedBox(height: 12),
-            GlassButton.custom(
-              onTap: state.loadFiles,
-              width: 96,
-              height: 40,
-              shape: const LiquidRoundedSuperellipse(borderRadius: 12),
-              surfaceStyle: GlassSurfaceStyle.solid,
-              color: AppColors.accent,
-              child: const Text(
-                '重试',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 80),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(state.error!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: t.muted)),
+                  const SizedBox(height: 12),
+                  GlassButton.custom(
+                    onTap: state.loadFiles,
+                    width: 96,
+                    height: 40,
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 12),
+                    surfaceStyle: GlassSurfaceStyle.solid,
+                    color: AppColors.accent,
+                    child: const Text(
+                      '重试',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
-      );
+      ];
     }
     if (state.files.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SfIcon(state.query.isEmpty ? 'folder' : 'search', size: 40, color: t.dim),
-            const SizedBox(height: 10),
-            Text(state.query.isEmpty ? '这里还没有文件' : '没有找到匹配的文件', style: TextStyle(fontSize: 15, color: t.ink)),
-            const SizedBox(height: 4),
-            Text(
-              state.query.isEmpty ? '上传文件或新建文件夹开始使用' : '换个关键词试试',
-              style: TextStyle(fontSize: 13, color: t.dim),
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 80),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SfIcon(state.query.isEmpty ? 'folder' : 'search', size: 40, color: t.dim),
+                  const SizedBox(height: 10),
+                  Text(state.query.isEmpty ? '这里还没有文件' : '没有找到匹配的文件', style: TextStyle(fontSize: 15, color: t.ink)),
+                  const SizedBox(height: 4),
+                  Text(
+                    state.query.isEmpty ? '上传文件或新建文件夹开始使用' : '换个关键词试试',
+                    style: TextStyle(fontSize: 13, color: t.dim),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
-      );
+      ];
     }
     final extra = state.hasMore ? 1 : 0;
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.metrics.pixels >= n.metrics.maxScrollExtent - 320) state.loadMore();
-        return false;
-      },
-      child: RefreshIndicator(
-        onRefresh: state.loadFiles,
-        color: AppColors.accent,
-        backgroundColor: Colors.transparent,
-        // No elevation: the raised circle's shadow was reading as a blurry
-        // halo behind the spinner.
-        elevation: 0,
-        strokeWidth: 2.5,
-        displacement: 48,
-        child: list
-            ? GridView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  mainAxisExtent: cardH,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                ),
-                itemCount: state.files.length + extra,
-                itemBuilder: (_, i) {
-                  if (i >= state.files.length) return const _LoadingMore();
-                  final f = state.files[i];
-                  return FileCard(
-                    file: f,
-                    selected: state.selected.contains(f.id),
-                    selectionMode: state.selected.isNotEmpty,
-                    onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
-                    onLongPress: () => state.toggleSelected(f.id),
-                    onMore: () => _openFileMenu(f),
-                  );
-                },
-              )
-            : ListView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
-                itemCount: state.files.length + extra,
-                itemBuilder: (_, i) {
-                  if (i >= state.files.length) return const _LoadingMore();
-                  final f = state.files[i];
-                  return FileTile(
-                    file: f,
-                    selected: state.selected.contains(f.id),
-                    selectionMode: state.selected.isNotEmpty,
-                    onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
-                    onLongPress: () => state.toggleSelected(f.id),
-                    onMore: () => _openFileMenu(f),
-                  );
-                },
-              ),
+    final edge = EdgeInsets.fromLTRB(14 + pad.left, 0, 14 + pad.right, 110 + pad.bottom);
+    if (list) {
+      return [
+        SliverPadding(
+          padding: edge,
+          sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              mainAxisExtent: cardH,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (_, i) {
+                if (i >= state.files.length) return const _LoadingMore();
+                final f = state.files[i];
+                return FileCard(
+                  file: f,
+                  selected: state.selected.contains(f.id),
+                  selectionMode: state.selected.isNotEmpty,
+                  onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
+                  onLongPress: () => state.toggleSelected(f.id),
+                  onMore: () => _openFileMenu(f),
+                );
+              },
+              childCount: state.files.length + extra,
+            ),
+          ),
+        ),
+      ];
+    }
+    return [
+      SliverPadding(
+        padding: edge,
+        sliver: SliverList.builder(
+          itemCount: state.files.length + extra,
+          itemBuilder: (_, i) {
+            if (i >= state.files.length) return const _LoadingMore();
+            final f = state.files[i];
+            return FileTile(
+              file: f,
+              selected: state.selected.contains(f.id),
+              selectionMode: state.selected.isNotEmpty,
+              onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
+              onLongPress: () => state.toggleSelected(f.id),
+              onMore: () => _openFileMenu(f),
+            );
+          },
+        ),
       ),
-    );
+    ];
   }
 
   Widget _batchBar(AppState state, GlassTokens t) {
