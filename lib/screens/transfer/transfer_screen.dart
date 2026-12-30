@@ -88,7 +88,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               actions: [
-                GlassCircleButton('info', size: 44, onTap: () => _showHelp(context)),
+                GlassCircleButton('info', size: 40, onTap: () => _showHelp(context)),
               ],
               padding: const EdgeInsets.symmetric(horizontal: 10),
               largeTitleController: _titleController,

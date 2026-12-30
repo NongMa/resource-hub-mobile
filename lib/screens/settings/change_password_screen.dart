@@ -66,7 +66,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           '修改密码',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.ink),
         ),
-        leading: GlassCircleButton('back', size: 44, onTap: () {
+        leading: GlassCircleButton('back', size: 40, onTap: () {
           if (context.canPop()) {
             context.pop();
           } else {

@@ -174,8 +174,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// iOS 27 navigation bar: a scroll-under blurred surface with a hairline,
   /// a centered inline title that fades in as the large title collapses, and
-  /// 44pt glass tool buttons. Standalone inside the shell's body, so it is
-  /// wrapped in its own premium isolation scope like a scaffold app bar.
+  /// 40pt glass tool buttons (2pt clear of the 44pt bar's top/bottom edges).
+  /// Standalone inside the shell's body, so it is wrapped in its own premium
+  /// isolation scope like a scaffold app bar.
   Widget _appBar(GlassTokens t, bool wide, String title, bool inFolder, AppState state) {
     return GlassIsolationScope(
       isolated: true,
@@ -188,11 +189,11 @@ class _HomeScreenState extends State<HomeScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         leading: inFolder
-            ? GlassCircleButton('back', size: 44, onTap: state.openParentFolder)
+            ? GlassCircleButton('back', size: 40, onTap: state.openParentFolder)
             : null,
         actions: [
-          if (wide) GlassCircleButton('plus', size: 44, onTap: _pickUpload),
-          GlassCircleButton('search', size: 44, onTap: _toggleSearch),
+          if (wide) GlassCircleButton('plus', size: 40, onTap: _pickUpload),
+          GlassCircleButton('search', size: 40, onTap: _toggleSearch),
         ],
         padding: const EdgeInsets.symmetric(horizontal: 10),
         largeTitleController: _titleController,
@@ -372,7 +373,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final list = state.viewMode == 'grid';
     final w = MediaQuery.sizeOf(context).width;
     final cols = w >= 1200 ? 5 : (w >= 900 ? 4 : (w >= 600 ? 3 : 2));
-    final cardH = (w >= 600 ? 164.0 : 148.0);
+    // Thumbnail + 8 gap + name + size caption.
+    final cardH = (w >= 600 ? 168.0 : 152.0);
     // Show the skeleton the moment a folder switch starts: the rows in
     // [_files] still belong to the previous folder until the request lands.
     final switchingFolder = state.filesFolder != state.currentFolder;
@@ -474,20 +476,32 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       SliverPadding(
         padding: edge,
-        sliver: SliverList.builder(
-          itemCount: state.files.length + extra,
-          itemBuilder: (_, i) {
-            if (i >= state.files.length) return const _LoadingMore();
-            final f = state.files[i];
-            return FileTile(
-              file: f,
-              selected: state.selected.contains(f.id),
-              selectionMode: state.selected.isNotEmpty,
-              onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
-              onLongPress: () => state.toggleSelected(f.id),
-              onMore: () => _openFileMenu(f),
-            );
-          },
+        // One inset-grouped surface behind the whole list — iOS 27
+        // grouped-table look, no per-row borders or shadows.
+        sliver: DecoratedSliver(
+          decoration: BoxDecoration(
+            color: t.group,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          sliver: SliverList.builder(
+            itemCount: state.files.length + extra,
+            itemBuilder: (_, i) {
+              if (i >= state.files.length) return const _LoadingMore();
+              final f = state.files[i];
+              final n = state.files.length;
+              return FileTile(
+                file: f,
+                selected: state.selected.contains(f.id),
+                selectionMode: state.selected.isNotEmpty,
+                onTap: () => state.selected.isNotEmpty ? state.toggleSelected(f.id) : _open(f),
+                onLongPress: () => state.toggleSelected(f.id),
+                onMore: () => _openFileMenu(f),
+                first: i == 0,
+                last: i == n - 1 && !state.hasMore,
+                separator: i < n - 1,
+              );
+            },
+          ),
         ),
       ),
     ];

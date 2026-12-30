@@ -52,8 +52,10 @@ class FileKind {
         ];
 }
 
-/// iOS 27 grouped list row — transparent by default, accent tint when
-/// selected. Leading tinted glyph, name + meta, trailing "more" button.
+/// iOS 27 inset-grouped list row. Rows stack inside one [SoftCard] group, so
+/// the row itself is transparent; [first]/[last] round the top/bottom corners
+/// to the group, and a hairline [separator] sits between rows, inset to the
+/// text's leading edge (the iOS convention).
 class FileTile extends StatelessWidget {
   final DriveFile file;
   final bool selected;
@@ -61,6 +63,9 @@ class FileTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onMore;
+  final bool first;
+  final bool last;
+  final bool separator;
 
   const FileTile({
     super.key,
@@ -70,73 +75,107 @@ class FileTile extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onMore,
+    this.first = false,
+    this.last = false,
+    this.separator = false,
   });
+
+  static const double _radius = 22;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<GlassTokens>()!;
     final kind = FileKind.of(file);
     final meta = '${kind.label} · ${formatSize(file.size)}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: t.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: t.line.withValues(alpha: .4), width: 0.5),
-            boxShadow: [BoxShadow(color: t.shadow, blurRadius: 12, offset: const Offset(0, 4))],
-          ),
-          child: Row(
+    const checkSpace = 34.0; // 22 circle + 12 gap
+    final radius = Radius.circular(_radius);
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(
+        top: first ? radius : Radius.zero,
+        bottom: last ? radius : Radius.zero,
+      ),
+      // Sits inside the list's own DecoratedSliver group surface; the
+      // ClipRRect above rounds the group's top/bottom corners.
+      child: Material(
+        elevation: 0,
+        color: selected
+            ? Color.alphaBlend(
+                AppColors.accent.withValues(alpha: t.isDark ? 0.22 : 0.10),
+                t.group,
+              )
+            : t.group,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: t.ink.withValues(alpha: 0.05),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (selectionMode) ...[
-                CheckCircle(selected: selected, size: 22),
-                const SizedBox(width: 12),
-              ],
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: kind.color.withValues(alpha: selected ? 0.16 : 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(child: SfIcon(kind.icon, size: 22, color: kind.colorFor(t.isDark))),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Padding(
+                padding: EdgeInsets.fromLTRB(14, 11, 6, 11),
+                child: Row(
                   children: [
-                    Text(
-                      file.name,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: t.ink, height: 1.25),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    if (selectionMode) ...[
+                      CheckCircle(selected: selected, size: 22),
+                      const SizedBox(width: 12),
+                    ],
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: kind.color.withValues(alpha: t.isDark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Center(
+                        child: SfIcon(kind.icon, size: 22, color: kind.colorFor(t.isDark)),
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      meta,
-                      style: TextStyle(fontSize: 12.5, color: t.muted, height: 1.2),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            file.name,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: t.ink,
+                              height: 1.25,
+                              letterSpacing: -0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            meta,
+                            style: TextStyle(fontSize: 13, color: t.muted, height: 1.2),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onMore,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(child: SfIcon('ellipsis', size: 17, color: t.muted)),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onMore,
-                child: SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: Center(child: SfIcon('ellipsis', size: 16, color: t.muted)),
+              // iOS separator: leading edge aligned with the title text.
+              if (separator)
+                Padding(
+                  padding: EdgeInsets.only(left: 14 + (selectionMode ? checkSpace : 0) + 44 + 14),
+                  child: Container(height: 0.5, color: t.line.withValues(alpha: t.isDark ? 0.6 : 0.9)),
                 ),
-              ),
             ],
           ),
         ),
@@ -145,9 +184,9 @@ class FileTile extends StatelessWidget {
   }
 }
 
-/// `.card` — grid card: image / gradient glyph area + name + size.
-/// Content height (84 + 8 + 17 + 2 + 13 = 124) fits inside the 136/152
-/// mainAxisExtent — no overflow.
+/// iOS 27 photo-library-style grid tile: a rounded squircle thumbnail with the
+/// name and size sitting underneath on the page background — no card chrome,
+/// no shadow. Selection tints the tile and shows a check in the corner.
 class FileCard extends StatelessWidget {
   final DriveFile file;
   final bool selected;
@@ -174,61 +213,71 @@ class FileCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       onLongPress: onLongPress,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: t.line.withValues(alpha: .45), width: 0.5),
-          boxShadow: [
-            BoxShadow(
-              color: t.shadow,
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 92,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: AnimatedScale(
+              scale: selected ? 0.96 : 1,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _Thumb(file: file, kind: kind, size: 30, radius: 0),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: _Thumb(file: file, kind: kind, size: 34, radius: 0),
+                  ),
+                  // Selection veil — accent tint over the whole thumbnail.
+                  AnimatedOpacity(
+                    opacity: selected ? 1 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.accent, width: 2),
+                      ),
+                    ),
+                  ),
                   Positioned(
                     top: 8,
                     right: 8,
                     child: selectionMode
-                        ? CheckCircle(selected: selected, size: 20, solid: true)
+                        ? CheckCircle(selected: selected, size: 22, solid: true)
                         : _CardMoreButton(onTap: onMore),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    file.name,
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: t.ink, height: 1.2),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  file.name,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: t.ink,
+                    height: 1.2,
+                    letterSpacing: -0.1,
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    formatSize(file.size),
-                    style: TextStyle(fontSize: 11.5, color: t.muted, height: 1.2),
-                  ),
-                ],
-              ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  formatSize(file.size),
+                  style: TextStyle(fontSize: 12, color: t.muted, height: 1.2),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

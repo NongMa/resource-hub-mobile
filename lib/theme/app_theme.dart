@@ -31,6 +31,9 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   final Color dim;
   final Color line;
   final Color card;
+  /// iOS inset-grouped surface — the fill behind a group of list rows or a
+  /// grid tile. Sits directly on the (white) page background.
+  final Color group;
   final Color glass;
   final Color glass2;
   final Color accentSoft;
@@ -54,6 +57,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     required this.dim,
     required this.line,
     required this.card,
+    required this.group,
     required this.glass,
     required this.glass2,
     required this.accentSoft,
@@ -80,6 +84,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     dim: Color(0xFF7A7E8A),
     line: Color(0xFF2B2D34),
     card: Color(0xFF1D1F25),
+    group: Color(0xFF1D1F25),
     glass: Color(0x14FFFFFF),
     glass2: Color(0xFF22242B),
     accentSoft: Color(0x1A5B8CFF),
@@ -97,13 +102,17 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   static const light = GlassTokens(
     isDark: false,
-    bg0: Color(0xFFEDEFF5),
+    // Pure white page background — the light backdrop paints no gradient.
+    bg0: Color(0xFFFFFFFF),
     bg1: Color(0xFFFFFFFF),
     ink: Color(0xFF1B2340),
     muted: Color(0xFF5C6686),
     dim: Color(0xFF8A93B0),
     line: Color(0xFFDDE2F0),
     card: Color(0xFFFFFFFF),
+    // secondarySystemGroupedBackground on white: a soft neutral fill that
+    // reads as an iOS grouped card without a border or drop shadow.
+    group: Color(0xFFF2F2F7),
     glass: Color(0xCCFFFFFF),
     glass2: Color(0xFFF4F6FC),
     accentSoft: Color(0x1A5B8CFF),
@@ -114,7 +123,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     glowA: Color(0xFFC9D6FF),
     glowB: Color(0xFFE4D4FF),
     glowC: Color(0xFFCFE0FF),
-    baseGradient: [Color(0xFFEDEFF5), Color(0xFFEDEFF5)],
+    baseGradient: [Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
     avatarA: Color(0xFFC7D4F5),
     avatarB: Color(0xFFAEBFE8),
   );

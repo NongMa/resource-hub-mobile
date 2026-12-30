@@ -73,9 +73,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           '设置',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.ink),
         ),
-        leading: GlassCircleButton('back', size: 44, onTap: () => _back(context)),
+        leading: GlassCircleButton('back', size: 40, onTap: () => _back(context)),
         actions: [
-          GlassCircleButton('info', size: 44, onTap: () => _showAbout(context)),
+          GlassCircleButton('info', size: 40, onTap: () => _showAbout(context)),
         ],
         padding: const EdgeInsets.symmetric(horizontal: 10),
         largeTitleController: _titleController,

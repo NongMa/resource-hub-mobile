@@ -205,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               actions: [
-                GlassCircleButton('gear', size: 44, onTap: () => context.push('/settings')),
+                GlassCircleButton('gear', size: 40, onTap: () => context.push('/settings')),
               ],
               padding: const EdgeInsets.symmetric(horizontal: 10),
               largeTitleController: _titleController,

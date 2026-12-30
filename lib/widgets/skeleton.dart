@@ -62,12 +62,14 @@ class _FileListSkeletonState extends State<FileListSkeleton>
         itemBuilder: (_, _) => _SkeletonCard(t: t),
       );
     } else {
+      // Mirrors the real list: one inset-grouped surface with hairline
+      // separators, no per-row chrome.
       body = ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
         itemCount: 7,
-        itemBuilder: (_, _) => _SkeletonRow(t: t),
+        itemBuilder: (_, i) => _SkeletonRow(t: t, first: i == 0, last: i == 6),
       );
     }
     return FadeTransition(opacity: _pulse, child: body);
@@ -100,70 +102,76 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.line.withValues(alpha: .45), width: .5),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(height: 92, color: t.line.withValues(alpha: .35)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Bone(t: t, height: 12, radius: 4, width: 120),
-                const SizedBox(height: 7),
-                _Bone(t: t, height: 10, radius: 4, width: 56),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              color: t.line.withValues(alpha: .35),
+              borderRadius: BorderRadius.circular(20),
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        _Bone(t: t, height: 12, radius: 4, width: 120),
+        const SizedBox(height: 6),
+        _Bone(t: t, height: 10, radius: 4, width: 56),
+      ],
     );
   }
 }
 
 class _SkeletonRow extends StatelessWidget {
   final GlassTokens t;
-  const _SkeletonRow({required this.t});
+  final bool first;
+  final bool last;
+  const _SkeletonRow({required this.t, this.first = false, this.last = false});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: t.line.withValues(alpha: .4), width: .5),
-        ),
-        child: Row(
+    const r = Radius.circular(22);
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(
+        top: first ? r : Radius.zero,
+        bottom: last ? r : Radius.zero,
+      ),
+      child: ColoredBox(
+        color: t.group,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: t.line.withValues(alpha: .35),
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+              child: Row(
                 children: [
-                  _Bone(t: t, height: 12, radius: 4, width: 170),
-                  const SizedBox(height: 7),
-                  _Bone(t: t, height: 10, radius: 4, width: 80),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: t.line.withValues(alpha: .5),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Bone(t: t, height: 12, radius: 4, width: 170),
+                        const SizedBox(height: 7),
+                        _Bone(t: t, height: 10, radius: 4, width: 80),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
+            if (!last)
+              Padding(
+                padding: const EdgeInsets.only(left: 72),
+                child: Container(height: 0.5, color: t.line),
+              ),
           ],
         ),
       ),

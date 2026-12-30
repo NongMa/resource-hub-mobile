@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 /// The screen backdrop every glass lens refracts:
-/// dark  — radial(#1B2A5E 12% 8%) + radial(#3A1F5E 88% 22%) +
-///         radial(#12224A 50% 100%) over #08090E
-/// light — radial(#C9D6FF 12% 8%) + radial(#E4D4FF 88% 22%) +
-///         radial(#CFE0FF 50% 100%) over #EDEFF5
+/// dark  — radial(#2A3144 12% 8%) + radial(#322A42 88% 22%) +
+///         radial(#212734 50% 100%) over #15161A
+/// light — flat pure white (#FFFFFF), no gradient.
 ///
-/// Painted once behind everything. Without this colour field the glass has
-/// nothing to bend and reads as flat white panels.
+/// Painted once behind everything.
 class AppBackground extends StatelessWidget {
   final Widget child;
   const AppBackground({super.key, required this.child});
@@ -57,6 +55,8 @@ class _BackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = t.bg0);
+    // Light appearance is plain white — skip the ambient glow field entirely.
+    if (!t.isDark) return;
     final radius = math.max(size.width, size.height) * 0.72;
     _glow(canvas, size, Offset(size.width * 0.12, size.height * 0.08), radius, t.glowA);
     _glow(canvas, size, Offset(size.width * 0.88, size.height * 0.22), radius, t.glowB);
