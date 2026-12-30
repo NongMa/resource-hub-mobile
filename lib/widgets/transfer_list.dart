@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
@@ -36,10 +37,16 @@ class TransferList extends StatelessWidget {
                 child: Text('传输中心', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: t.ink)),
               ),
               if (uploads.isNotEmpty)
-                TextButton(
-                  onPressed: state.clearFinishedUploads,
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                  child: const Text('清空已结束', style: TextStyle(fontSize: 13)),
+                GlassButton.custom(
+                  onTap: state.clearFinishedUploads,
+                  width: 92,
+                  height: 30,
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 100),
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: Text(
+                    '清空已结束',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t.accentText),
+                  ),
                 ),
             ],
           ),
@@ -67,14 +74,17 @@ class TransferList extends StatelessWidget {
                 ),
                 if (onEmptyAction != null) ...[
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: onEmptyAction,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
-                      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  GlassButton.custom(
+                    onTap: onEmptyAction!,
+                    width: 112,
+                    height: 44,
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 100),
+                    surfaceStyle: GlassSurfaceStyle.solid,
+                    color: AppColors.accent,
+                    child: const Text(
+                      '去文件页',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
-                    child: const Text('去文件页'),
                   ),
                 ],
               ],
@@ -118,10 +128,16 @@ class _QueueHeader extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
           const Spacer(),
-          TextButton(
-            onPressed: onClear,
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-            child: const Text('清空已结束', style: TextStyle(fontSize: 13)),
+          GlassButton.custom(
+            onTap: onClear,
+            width: 92,
+            height: 30,
+            shape: const LiquidRoundedSuperellipse(borderRadius: 100),
+            surfaceStyle: GlassSurfaceStyle.solid,
+            child: Text(
+              '清空已结束',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t.accentText),
+            ),
           ),
         ],
       ),
@@ -210,14 +226,12 @@ class _TransferItem extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: error || paused ? null : item.percent / 100,
-                minHeight: 4,
-                backgroundColor: AppColors.accent.withValues(alpha: .18),
-                valueColor: AlwaysStoppedAnimation(color),
-              ),
+            GlassProgressIndicator.linear(
+              value: error || paused ? null : item.percent / 100,
+              height: 4,
+              minWidth: 0,
+              color: color,
+              backgroundColor: AppColors.accent.withValues(alpha: .18),
             ),
           ],
         ),

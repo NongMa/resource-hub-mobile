@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
@@ -174,9 +175,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _Section(title: '个人资料', children: [
                 _Field(label: '昵称', controller: _name, icon: 'person', hint: '输入昵称'),
                 const SizedBox(height: 8),
-                FilledButton(
+                PrimaryButton(
+                  _busy ? '保存中…' : '保存资料',
                   onPressed: _busy ? null : _saveName,
-                  child: Text(_busy ? '保存中…' : '保存资料'),
                 ),
               ]),
             ],
@@ -236,9 +237,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 3),
           Text(p?.email ?? '', style: TextStyle(fontSize: 13, color: t.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
           if (hasImage)
-            TextButton(
-              onPressed: _busy ? null : _removeAvatar,
-              child: const Text('移除头像', style: TextStyle(fontSize: 13)),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: GlassButton.custom(
+                onTap: _busy ? () {} : _removeAvatar,
+                enabled: !_busy,
+                width: 104,
+                height: 34,
+                shape: const LiquidRoundedSuperellipse(borderRadius: 100),
+                surfaceStyle: GlassSurfaceStyle.solid,
+                child: Text(
+                  '移除头像',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t.muted),
+                ),
+              ),
             ),
         ],
       ),
@@ -285,7 +297,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-/// iOS 27 grouped section — small-caps header + frosted card with rows.
+/// iOS 27 grouped section — small-caps header + solid inset-grouped card.
 class _Section extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -294,27 +306,27 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return GlassGroupedSection(
+      surfaceStyle: GlassSurfaceStyle.solid,
+      margin: EdgeInsets.zero,
+      header: Text(
+        title.toUpperCase(),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.muted, letterSpacing: 0.6),
+      ),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-          child: Text(
-            title.toUpperCase(),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.muted, letterSpacing: 0.6),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
           ),
-        ),
-        SoftCard(
-          radius: 20,
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
         ),
       ],
     );
   }
 }
 
-/// iOS 27 text field row — label above a 44pt input with a leading glyph.
+/// iOS 27 text field row — label above an input with a leading glyph.
 class _Field extends StatelessWidget {
   final String label;
   final TextEditingController controller;
@@ -325,51 +337,23 @@ class _Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12, color: t.muted)),
-          const SizedBox(height: 5),
-          Container(
-            height: 44,
-            // 3pt bottom inset nudges the centred content up ~1.5pt — CJK
-            // glyphs otherwise read a touch low inside the pill.
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
-            decoration: BoxDecoration(
-              color: t.glass2.withValues(alpha: .5),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                SfIcon(icon, size: 16, color: t.muted),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    textAlignVertical: TextAlignVertical.center,
-                    style: TextStyle(fontSize: 15, color: t.ink),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: TextStyle(fontSize: 14, color: t.dim),
-                      filled: false,
-                      // Collapse the decorator so its intrinsic height equals
-                      // the text height — the Row then centres text and glyph.
-                      isCollapsed: true,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: t.muted)),
+        const SizedBox(height: 5),
+        GlassTextField(
+          controller: controller,
+          placeholder: hint,
+          prefixIcon: SfIcon(icon, size: 16, color: t.muted),
+          iconSpacing: 10,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const LiquidRoundedRectangle(borderRadius: 10),
+          textStyle: TextStyle(fontSize: 15, color: t.ink),
+          placeholderStyle: TextStyle(fontSize: 14, color: t.dim),
+        ),
+      ],
     );
   }
 }

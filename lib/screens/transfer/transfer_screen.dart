@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/glass.dart';
@@ -40,9 +41,10 @@ class TransferScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
             children: [
-              SoftCard(
-                radius: 20,
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              GlassContainer.card(
+                surfaceStyle: GlassSurfaceStyle.solid,
+                shape: const LiquidRoundedSuperellipse(borderRadius: 20),
+                padding: const EdgeInsets.all(14),
                 child: TransferList(showHeader: false, onEmptyAction: () => context.go('/home')),
               ),
             ],

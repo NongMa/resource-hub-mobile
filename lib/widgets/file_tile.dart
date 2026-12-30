@@ -79,10 +79,10 @@ class FileTile extends StatelessWidget {
     final meta = '${kind.label} · ${formatSize(file.size)}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
@@ -128,9 +128,9 @@ class FileTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onMore,
-                borderRadius: BorderRadius.circular(16),
                 child: SizedBox(
                   width: 32,
                   height: 32,
@@ -170,10 +170,10 @@ class FileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<GlassTokens>()!;
     final kind = FileKind.of(file);
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(20),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         decoration: BoxDecoration(
@@ -415,21 +415,17 @@ class _CardMoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: .30),
-            shape: BoxShape.circle,
-          ),
-          child: const Center(child: SfIcon('ellipsis', size: 15, color: Colors.white)),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .30),
+          shape: BoxShape.circle,
         ),
+        child: const Center(child: SfIcon('ellipsis', size: 15, color: Colors.white)),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -29,7 +30,7 @@ class ImagePreviewScreen extends StatelessWidget {
     // Dark mode keeps a pure-black stage (photos read best on black); light
     // mode uses the app backdrop with light chrome that follows the theme.
     final stage = t.isDark ? Colors.black : t.bg0;
-    return Scaffold(
+    return GlassScaffold(
       backgroundColor: stage,
       body: SafeArea(
         child: Column(
@@ -109,7 +110,11 @@ class ImagePreviewScreen extends StatelessWidget {
                           minScale: PhotoViewComputedScale.contained * 0.8,
                           maxScale: PhotoViewComputedScale.covered * 4,
                           loadingBuilder: (_, _) => const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+                            child: GlassProgressIndicator.circular(
+                              size: 22,
+                              strokeWidth: 2,
+                              color: AppColors.accent,
+                            ),
                           ),
                           errorBuilder: (_, _, _) => Center(
                             child: Column(
@@ -175,43 +180,36 @@ class ImagePreviewScreen extends StatelessWidget {
   /// 更多 — actions menu; the viewer stays open behind it.
   void _moreSheet(BuildContext context) {
     final t = GlassTokens.of(context);
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: GlassPanel(
-            radius: 26,
-            blur: 16,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
-                const SizedBox(height: 8),
-                _ShareRow(icon: 'doc', label: '用其他应用打开', onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await openFileWithSystem(context, file);
-                }),
-                _ShareRow(icon: 'share', label: '分享链接', onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await _shareLink(context);
-                }),
-                _ShareRow(icon: 'link', label: '复制链接', onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await _copyLink(context);
-                }),
-                _ShareRow(icon: 'photo', label: '保存到相册', onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await _saveToAlbum(context);
-                }),
-              ],
-            ),
+    showGlassSheet<void>(
+      context,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
           ),
-        ),
+          const SizedBox(height: 8),
+          Container(height: 0.5, color: t.line.withValues(alpha: .35)),
+          const SizedBox(height: 4),
+          _ShareRow(icon: 'doc', label: '用其他应用打开', onTap: () async {
+            Navigator.of(context, rootNavigator: true).pop();
+            await openFileWithSystem(context, file);
+          }),
+          _ShareRow(icon: 'share', label: '分享链接', onTap: () async {
+            Navigator.of(context, rootNavigator: true).pop();
+            await _shareLink(context);
+          }),
+          _ShareRow(icon: 'link', label: '复制链接', onTap: () async {
+            Navigator.of(context, rootNavigator: true).pop();
+            await _copyLink(context);
+          }),
+          _ShareRow(icon: 'photo', label: '保存到相册', onTap: () async {
+            Navigator.of(context, rootNavigator: true).pop();
+            await _saveToAlbum(context);
+          }),
+        ],
       ),
     );
   }
@@ -226,9 +224,9 @@ class _ShareRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
         child: Row(

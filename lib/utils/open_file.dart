@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../providers/app_state.dart';
+import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
 
 /// Downloads [f] (if needed) and hands it to the system "open with" chooser.
@@ -23,32 +25,34 @@ Future<void> openFileWithSystem(BuildContext context, DriveFile f) async {
   final token = CancelToken();
   var finished = false;
 
-  final dialog = showDialog<void>(
+  final dialog = GlassDialog.show<void>(
     context: context,
-    useRootNavigator: true,
     barrierDismissible: true,
-    builder: (ctx) => AlertDialog(
-      title: const Text('正在打开'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 12),
-          ValueListenableBuilder<double?>(
-            valueListenable: progress,
-            builder: (_, v, _) => LinearProgressIndicator(
-              value: v,
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(2),
-            ),
+    title: '正在打开',
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<double?>(
+          valueListenable: progress,
+          builder: (_, v, _) => GlassProgressIndicator.linear(
+            value: v,
+            height: 4,
+            minWidth: 0,
+            color: AppColors.accent,
           ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+        ),
       ],
     ),
+    actions: [
+      GlassDialogAction(
+        label: '取消',
+        isCancel: true,
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+      ),
+    ],
   );
   dialog.then((_) {
     if (finished) return;

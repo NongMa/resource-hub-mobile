@@ -14,6 +14,9 @@ analyzer:
     # Vendored liquid glass package — analyzed on its own; its internal
     # deprecations shouldn't fail the app's `flutter analyze`.
     - packages/liquid_glass_easy/**
+    - build/**
+    - android/**
+    - ios/**
 
 linter:
   # The lint rules applied to this project can be customized in the

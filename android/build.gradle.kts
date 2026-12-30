@@ -22,3 +22,11 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// Workaround: AGP 9 lint crashes on plugin modules (lint/JVM bug,
+// unrelated to app code).
+subprojects {
+    tasks.matching { it.name.startsWith("lint") }.configureEach {
+        enabled = false
+    }
+}

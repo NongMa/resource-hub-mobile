@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
 import 'package:nongma_drive/providers/app_state.dart';
@@ -51,16 +52,20 @@ void main() {
     // Save an address — the sheet pops and its controller is disposed.
     await tester.tap(find.textContaining('服务器设置'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'https://example.test/');
+    await tester.enterText(find.byType(GlassTextField).last, 'https://example.test/');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // Let the "服务器地址已更新" toast expire so it doesn't sit over the
+    // sheet's save button when the sheet is reopened.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     // Clear the address — saving empty is allowed and flips the UI to
     // "unconfigured"; the login button gets disabled.
     await tester.tap(find.textContaining('服务器设置'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '');
+    await tester.enterText(find.byType(GlassTextField).last, '');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/auth_scaffold.dart';
+import '../../widgets/glass.dart';
 import '../../widgets/sf_icon.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -84,10 +85,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          FilledButton(
-            onPressed: () => context.go('/login'),
-            child: const Text('返回登录'),
-          ),
+          PrimaryButton('返回登录', onPressed: () => context.go('/login')),
         ],
       );
     }
@@ -96,9 +94,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       title: '忘记密码',
       subtitle: '通过邮箱验证码设置新密码',
       footer: Center(
-        child: TextButton(
-          onPressed: () => context.go('/login'),
-          child: const Text('想起密码了？去登录'),
+        child: AuthFooterLink(
+          label: '想起密码了？去登录',
+          onTap: () => context.go('/login'),
         ),
       ),
       children: [
@@ -140,9 +138,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         withDisabledHint(
           enabled: configured,
           hint: '请先返回登录页配置服务器地址',
-          child: FilledButton(
+          child: PrimaryButton(
+            _busy ? '重置中…' : '重置密码',
             onPressed: (_busy || !configured) ? null : _reset,
-            child: Text(_busy ? '重置中…' : '重置密码'),
           ),
         ),
       ],

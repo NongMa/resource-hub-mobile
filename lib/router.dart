@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/app_state.dart';
@@ -92,19 +92,17 @@ class MainShell extends StatelessWidget {
         : (location.startsWith('/profile') || location.startsWith('/settings') ? 2 : 0);
 
     if (wide) {
-      return Scaffold(
-        extendBody: true,
+      return GlassScaffold(
         backgroundColor: t.bg0,
-        body: AppBackground(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GlassSideBar(location: location),
-              // The content must be flexible: a Row gives non-flex children
-              // unbounded width, which made the page overflow by Infinity.
-              Expanded(child: SafeArea(child: child)),
-            ],
-          ),
+        background: const AppBackdrop(),
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GlassSideBar(location: location),
+            // The content must be flexible: a Row gives non-flex children
+            // unbounded width, which made the page overflow by Infinity.
+            Expanded(child: SafeArea(child: child)),
+          ],
         ),
       );
     }
@@ -114,123 +112,85 @@ class MainShell extends StatelessWidget {
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     if (keyboardVisible.value != keyboardUp) keyboardVisible.value = keyboardUp;
 
-    return Scaffold(
-      extendBody: true,
+    return GlassScaffold(
       backgroundColor: t.bg0,
-      body: AppBackground(
-        child: Stack(
-          children: [
-            Positioned.fill(child: SafeArea(bottom: false, child: child)),
-            AnimatedOpacity(
-              opacity: keyboardUp ? 0 : 1,
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              child: IgnorePointer(
-                ignoring: keyboardUp,
-                child: _PhoneTabBar(index: index),
+      background: const AppBackdrop(),
+      bottomEdgeFade: false,
+      body: SafeArea(bottom: false, child: child),
+      bottomBar: AnimatedOpacity(
+        opacity: keyboardUp ? 0 : 1,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        child: IgnorePointer(
+          ignoring: keyboardUp,
+          child: GlassTabBar.bottom(
+            tabs: [
+              GlassTab(
+                icon: SfIcon('list', size: 24),
+                label: '文件',
               ),
-            ),
-          ],
+              GlassTab(
+                icon: _UploadTabIcon(),
+                label: '传输',
+              ),
+              GlassTab(
+                icon: SfIcon('person', size: 24),
+                label: '我的',
+              ),
+            ],
+            selectedIndex: index,
+            onTabSelected: (i) {
+              if (i == 0) context.go('/home');
+              if (i == 1) context.go('/uploads');
+              if (i == 2) context.go('/profile');
+            },
+            selectedIconColor: AppColors.accent,
+            unselectedIconColor: t.muted,
+            selectedLabelColor: AppColors.accent,
+            unselectedLabelColor: t.muted,
+          ),
         ),
       ),
     );
   }
 }
 
-class _PhoneTabBar extends StatelessWidget {
-  final int index;
-  const _PhoneTabBar({required this.index});
+/// Transfer tab icon with a live upload-count badge. The tab bar's own
+/// `IconTheme` supplies the selected/unselected tint to the inner [SfIcon].
+class _UploadTabIcon extends StatelessWidget {
+  const _UploadTabIcon();
 
   @override
   Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-
-    final List<LiquidGlassTabBarItem> tabItems = [
-      LiquidGlassTabBarItem(
-        label: '文件',
-        iconBuilder: (_, g) => SfIcon('list', size: g.size, color: g.color),
-      ),
-      LiquidGlassTabBarItem(
-        label: '传输',
-        iconBuilder: (_, g) => Selector<AppState, int>(
-          selector: (context, s) => s.activeUploads,
-          builder: (context, active, _) => Stack(
-            clipBehavior: Clip.none,
-            children: [
-              SfIcon('sort', size: g.size, color: g.color),
-              if (active > 0)
-                Positioned(
-                  right: -9,
-                  top: -5,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Text(
-                      active > 99 ? '99+' : '$active',
-                      style: const TextStyle(
-                        fontSize: 9,
-                        height: 1.3,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+    return Selector<AppState, int>(
+      selector: (context, s) => s.activeUploads,
+      builder: (context, active, _) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          SfIcon('sort', size: 24),
+          if (active > 0)
+            Positioned(
+              right: -9,
+              top: -5,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  active > 99 ? '99+' : '$active',
+                  style: const TextStyle(
+                    fontSize: 9,
+                    height: 1.3,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
-      LiquidGlassTabBarItem(
-        label: '我的',
-        iconBuilder: (_, g) => SfIcon('person', size: g.size, color: g.color),
-      ),
-    ];
-
-    return LiquidGlassTabBar(
-      items: tabItems,
-      selectedIndex: index,
-      onChanged: (i) {
-        if (i == 0) context.go('/home');
-        if (i == 1) context.go('/uploads');
-        if (i == 2) context.go('/profile');
-      },
-      itemStyle: LiquidGlassTabItemStyle(
-        selectedColor: AppColors.accent,
-        unselectedColor: t.muted,
-        iconSize: 22,
-        labelFontSize: 12,
-        axis: Axis.vertical,
-        iconLabelGap: 4,
-      ),
-      pillStyle: LiquidGlassTabPillStyle(
-        mode: LiquidGlassPillMode.impellerOnly,
-        animated: true,
-        // Default pill is a light grey (0x46AEAEB2) tuned for light mode; on
-        // the dark bar it reads as a bright white slab. Tint it accent-blue.
-        color: t.isDark ? const Color(0x335B8CFF) : const Color(0x46AEAEB2),
-      ),
-      style: LiquidGlassStyle(
-        shape: LiquidGlassShape.continuousRoundedRectangle(cornerRadius: 22),
-        specular: LiquidGlassLight.specular(thickness: 6.5, intensity: 1.7, spread: 0.6),
-        glow: LiquidGlassLight.glow(angle: 129, thickness: 10, intensity: 0.9),
-        refractionIndex: 1.08,
-        refractionWidth: 22,
-        dispersion: 1.6,
-        saturation: 1.7,
-        blur: 14,
-        // Light: white frosted glass. Dark: a deep ink tint so the bar reads as
-        // dark glass instead of a bright white slab on the dark backdrop.
-        color: t.isDark ? const Color(0x59121A2E) : const Color(0x73FFFFFF),
-        shadow: LiquidGlassShadow(blur: 28, opacity: t.isDark ? 0.42 : 0.16),
-        liteGlass: false,
-      ),
-      width: MediaQuery.sizeOf(context).width - 28,
-      height: 60,
-      alignment: Alignment.bottomCenter,
-      joinBatch: true,
     );
   }
 }

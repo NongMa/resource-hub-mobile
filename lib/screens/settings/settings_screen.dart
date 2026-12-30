@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -48,135 +49,148 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final t = GlassTokens.of(context);
-    return Scaffold(
+    return GlassScaffold(
       backgroundColor: t.bg0,
-      body: AppBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              // iOS 27 large title with 44pt back and about buttons.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 14, 6),
-                child: Row(
-                  children: [
-                    GlassCircleButton(
-                      'back',
-                      size: 44,
-                      onTap: () {
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.go('/profile');
-                        }
-                      },
+      background: const AppBackdrop(),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // iOS 27 large title with 44pt back and about buttons.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 14, 6),
+              child: Row(
+                children: [
+                  GlassCircleButton(
+                    'back',
+                    size: 44,
+                    onTap: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/profile');
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '设置',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: t.ink,
+                      height: 1.1,
+                      letterSpacing: -0.5,
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      '设置',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: t.ink,
-                        height: 1.1,
-                        letterSpacing: -0.5,
+                  ),
+                  const Spacer(),
+                  GlassCircleButton('info', size: 44, onTap: () => _showAbout(context)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
+                children: [
+                  _Section(
+                    title: '连接与传输',
+                    children: [
+                      _Row(
+                        key_: '服务地址',
+                        value: _shortUrl(state.baseUrl),
+                        accent: true,
+                        onTap: () => _editBase(context, state),
                       ),
-                    ),
-                    const Spacer(),
-                    GlassCircleButton('info', size: 44, onTap: () => _showAbout(context)),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
-                  children: [
-                    _Section(
-                      title: '连接与传输',
-                      children: [
-                        _Row(
-                          key_: '服务地址',
-                          value: _shortUrl(state.baseUrl),
-                          accent: true,
-                          onTap: () => _editBase(context, state),
+                      _Row(
+                        key_: '下载并发数',
+                        value: '${state.maxDownloads}',
+                        onTap: () =>
+                            _pickNumber(context, state, isDownload: true),
+                      ),
+                      _Row(
+                        key_: '上传并发数',
+                        value: '${state.maxUploads}',
+                        onTap: () =>
+                            _pickNumber(context, state, isDownload: false),
+                      ),
+                      _Row(
+                        key_: '自动下载网络',
+                        value: state.wifiOnly ? '仅 Wi-Fi' : 'Wi-Fi + 蜂窝',
+                        onTap: () => _pickNetwork(context, state),
+                      ),
+                    ],
+                  ),
+                  _Section(
+                    title: '界面',
+                    children: [
+                      _Row(
+                        key_: '外观',
+                        value: _themeLabel(state.themeMode),
+                        icon: _themeIcon(state.themeMode),
+                        onTap: () => _pickTheme(context, state),
+                      ),
+                      GlassListTile(
+                        title: Text(
+                          '默认视图',
+                          style: TextStyle(fontSize: 15, color: t.ink),
                         ),
-                        _Row(
-                          key_: '下载并发数',
-                          value: '${state.maxDownloads}',
-                          onTap: () =>
-                              _pickNumber(context, state, isDownload: true),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              state.viewMode == 'grid' ? '网格' : '列表',
+                              style: TextStyle(fontSize: 14, color: t.dim),
+                            ),
+                            const SizedBox(width: 8),
+                            GlassSwitch(
+                              value: state.viewMode == 'grid',
+                              activeColor: AppColors.accent,
+                              onChanged: (v) => state.saveSettings(
+                                viewMode: v ? 'grid' : 'list',
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                    ],
+                  ),
+                  const _CacheGroup(),
+                  _Section(
+                    title: '账号',
+                    children: [
+                      _Row(
+                        key_: '修改密码',
+                        chevron: true,
+                        onTap: () => context.push('/password'),
+                      ),
+                      _Row(
+                        key_: '退出登录',
+                        danger: true,
+                        onTap: () => _confirmLogout(context, state),
+                      ),
+                    ],
+                  ),
+                  _Section(
+                    title: '关于',
+                    children: [
+                      if (_isAndroid)
                         _Row(
-                          key_: '上传并发数',
-                          value: '${state.maxUploads}',
-                          onTap: () =>
-                              _pickNumber(context, state, isDownload: false),
-                        ),
-                        _Row(
-                          key_: '自动下载网络',
-                          value: state.wifiOnly ? '仅 Wi-Fi' : 'Wi-Fi + 蜂窝',
-                          onTap: () => _pickNetwork(context, state),
-                        ),
-                      ],
-                    ),
-                    _Section(
-                      title: '界面',
-                      children: [
-                        _Row(
-                          key_: '外观',
-                          value: _themeLabel(state.themeMode),
-                          icon: _themeIcon(state.themeMode),
-                          onTap: () => _pickTheme(context, state),
-                        ),
-                        _Row(
-                          key_: '默认视图',
-                          value: state.viewMode == 'grid' ? '网格' : '列表',
-                          onTap: () => state.saveSettings(
-                            viewMode: state.viewMode == 'grid'
-                                ? 'list'
-                                : 'grid',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const _CacheGroup(),
-                    _Section(
-                      title: '账号',
-                      children: [
-                        _Row(
-                          key_: '修改密码',
+                          key_: '检查更新',
+                          value: _checkingUpdate ? '检查中…' : null,
                           chevron: true,
-                          onTap: () => context.push('/password'),
+                          onTap: _checkingUpdate ? null : _checkUpdate,
                         ),
-                        _Row(
-                          key_: '退出登录',
-                          danger: true,
-                          onTap: () => _confirmLogout(context, state),
-                        ),
-                      ],
-                    ),
-                    _Section(
-                      title: '关于',
-                      children: [
-                        if (_isAndroid)
-                          _Row(
-                            key_: '检查更新',
-                            value: _checkingUpdate ? '检查中…' : null,
-                            chevron: true,
-                            onTap: _checkingUpdate ? null : _checkUpdate,
-                          ),
-                        _Row(
-                          key_: '版本',
-                          value: _versionLabel,
-                          chevron: true,
-                          onTap: () => _showAbout(context),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      _Row(
+                        key_: '版本',
+                        value: _versionLabel,
+                        chevron: true,
+                        onTap: () => _showAbout(context),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -207,40 +221,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
   };
 
   Future<void> _editBase(BuildContext context, AppState state) async {
+    final t = GlassTokens.of(context);
     final ctrl = TextEditingController(text: state.baseUrl);
     final saved = await showGlassSheet<bool>(
       context,
+      solid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             '服务地址',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.ink),
           ),
           const SizedBox(height: 4),
           Text(
             '填写你自建部署的地址，保存后重新连接',
-            style: TextStyle(
-              fontSize: 13,
-              color: GlassTokens.of(context).muted,
-            ),
+            style: TextStyle(fontSize: 13, color: t.muted),
           ),
           const SizedBox(height: 12),
-          TextField(
+          GlassTextField(
             controller: ctrl,
             autofocus: true,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: const InputDecoration(
-              hintText: 'https://your-app.example.com/',
-            ),
+            placeholder: 'https://your-app.example.com/',
+            textStyle: TextStyle(fontSize: 15, color: t.ink),
+            placeholderStyle: TextStyle(fontSize: 15, color: t.dim),
           ),
           const SizedBox(height: 12),
-          FilledButton(
+          PrimaryButton(
+            '保存',
             onPressed: () =>
                 Navigator.of(context, rootNavigator: true).pop(true),
-            child: const Text('保存'),
           ),
         ],
       ),
@@ -354,32 +367,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final token = CancelToken();
     var finished = false;
 
-    final dialog = showDialog<void>(
+    final dialog = GlassDialog.show<void>(
       context: context,
-      useRootNavigator: true,
+      title: '正在下载更新',
       barrierDismissible: true,
-      builder: (ctx) => AlertDialog(
-        title: const Text('正在下载更新'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('v${release.label}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 12),
-            ValueListenableBuilder<double?>(
-              valueListenable: progress,
-              builder: (_, v, _) => LinearProgressIndicator(
-                value: v,
-                minHeight: 4,
-                borderRadius: BorderRadius.circular(2),
-              ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('v${release.label}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<double?>(
+            valueListenable: progress,
+            builder: (_, v, _) => GlassProgressIndicator.linear(
+              value: v,
+              height: 4,
+              color: AppColors.accent,
             ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+          ),
         ],
       ),
+      actions: [
+        GlassDialogAction(
+          label: '取消',
+          isCancel: true,
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+        ),
+      ],
     );
     dialog.then((_) {
       if (finished) return;
@@ -436,7 +450,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-/// iOS 27 grouped section — small-caps header + frosted card with rows.
+/// iOS 27 grouped section — small-caps header + solid inset-grouped card.
 class _Section extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -445,31 +459,22 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-          child: Text(
-            title.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: t.muted,
-              letterSpacing: 0.6,
-            ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: GlassGroupedSection(
+        surfaceStyle: GlassSurfaceStyle.solid,
+        margin: EdgeInsets.zero,
+        header: Text(
+          title.toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: t.muted,
+            letterSpacing: 0.6,
           ),
         ),
-        SoftCard(
-          radius: 20,
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-        const SizedBox(height: 18),
-      ],
+        children: children,
+      ),
     );
   }
 }
@@ -496,47 +501,47 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 13),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                key_,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: danger ? AppColors.red : t.ink,
-                ),
-              ),
-            ),
-            if (value != null) ...[
-              const SizedBox(width: 10),
-              Text(
-                value!,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: danger
-                      ? AppColors.red
-                      : (accent ? t.accentText : t.dim),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-            if (icon != null) ...[
-              const SizedBox(width: 6),
-              SfIcon(icon!, size: 13, color: t.dim),
-            ],
-            if (chevron || (onTap != null && value == null && !danger)) ...[
-              const SizedBox(width: 4),
-              SfIcon('chevron', size: 12, color: t.accentText),
-            ],
-          ],
+    final showChevron = chevron || (onTap != null && value == null && !danger);
+    return GlassListTile(
+      title: Text(
+        key_,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: danger ? AppColors.red : t.ink,
         ),
       ),
+      trailing: (value != null || icon != null || showChevron)
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (value != null)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 170),
+                    child: Text(
+                      value!,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: danger
+                            ? AppColors.red
+                            : (accent ? t.accentText : t.dim),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                if (icon != null) ...[
+                  const SizedBox(width: 6),
+                  SfIcon(icon!, size: 13, color: t.dim),
+                ],
+                if (showChevron) ...[
+                  const SizedBox(width: 4),
+                  SfIcon('chevron', size: 12, color: t.accentText),
+                ],
+              ],
+            )
+          : null,
+      onTap: onTap,
     );
   }
 }
@@ -628,94 +633,78 @@ class _CacheGroupState extends State<_CacheGroup> {
     final s = _stats;
     final total = s == null ? 0 : (s.avatar + s.thumbs + s.previews);
     double pct(int v) => total <= 0 ? 0 : (v / total).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-          child: Text(
-            '缓存管理'.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: t.muted,
-              letterSpacing: 0.6,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: GlassGroupedSection(
+        surfaceStyle: GlassSurfaceStyle.solid,
+        margin: EdgeInsets.zero,
+        header: Text(
+          '缓存管理'.toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: t.muted,
+            letterSpacing: 0.6,
+          ),
+        ),
+        children: [
+          GlassListTile(
+            title: Text(
+              '清理缓存',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: t.ink),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _busy ? '清理中…' : '清理',
+                  style: TextStyle(fontSize: 14, color: t.accentText),
+                ),
+                const SizedBox(width: 4),
+                SfIcon('chevron', size: 12, color: t.accentText),
+              ],
+            ),
+            onTap: _busy ? null : () => _pickClear(context),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Bar(
+                  label: '头像',
+                  size: s?.avatar,
+                  ratio: pct(s?.avatar ?? 0),
+                  color: t,
+                ),
+                _Bar(
+                  label: '缩略图',
+                  size: s?.thumbs,
+                  ratio: pct(s?.thumbs ?? 0),
+                  color: t,
+                ),
+                _Bar(
+                  label: '预览',
+                  size: s?.previews,
+                  ratio: pct(s?.previews ?? 0),
+                  color: t,
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _busy ? null : () => _clearDownloads(context),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 2),
+                    child: Text(
+                      '已下载 ${s == null ? '…' : formatSize(s.downloads)}（独立清理）',
+                      style: TextStyle(fontSize: 12, color: t.muted),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-        SoftCard(
-          radius: 20,
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
-          child: Column(
-            children: [
-              InkWell(
-                onTap: _busy ? null : () => _pickClear(context),
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 13,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '清理缓存',
-                          style: TextStyle(fontSize: 15, color: t.ink),
-                        ),
-                      ),
-                      Text(
-                        _busy ? '清理中…' : '清理',
-                        style: TextStyle(fontSize: 14, color: t.accentText),
-                      ),
-                      const SizedBox(width: 4),
-                      SfIcon('chevron', size: 12, color: t.accentText),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Bar(
-                      label: '头像',
-                      size: s?.avatar,
-                      ratio: pct(s?.avatar ?? 0),
-                      color: t,
-                    ),
-                    _Bar(
-                      label: '缩略图',
-                      size: s?.thumbs,
-                      ratio: pct(s?.thumbs ?? 0),
-                      color: t,
-                    ),
-                    _Bar(
-                      label: '预览',
-                      size: s?.previews,
-                      ratio: pct(s?.previews ?? 0),
-                      color: t,
-                    ),
-                    InkWell(
-                      onTap: _busy ? null : () => _clearDownloads(context),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6, bottom: 2),
-                        child: Text(
-                          '已下载 ${s == null ? '…' : formatSize(s.downloads)}（独立清理）',
-                          style: TextStyle(fontSize: 12, color: t.muted),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-      ],
+        ],
+      ),
     );
   }
 }

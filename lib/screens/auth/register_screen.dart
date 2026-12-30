@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/app_state.dart';
 import '../../widgets/auth_scaffold.dart';
+import '../../widgets/glass.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -96,9 +97,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       title: '注册账号',
       subtitle: '使用授权码和邮箱验证码创建账号',
       footer: Center(
-        child: TextButton(
-          onPressed: () => context.go('/login'),
-          child: const Text('已有账号？去登录'),
+        child: AuthFooterLink(
+          label: '已有账号？去登录',
+          onTap: () => context.go('/login'),
         ),
       ),
       children: [
@@ -154,9 +155,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         withDisabledHint(
           enabled: configured,
           hint: '请先返回登录页配置服务器地址',
-          child: FilledButton(
+          child: PrimaryButton(
+            _busy ? '注册中…' : '注册',
             onPressed: (_busy || !configured) ? null : _register,
-            child: Text(_busy ? '注册中…' : '注册'),
           ),
         ),
       ],

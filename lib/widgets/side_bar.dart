@@ -118,9 +118,9 @@ class _Nav extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final color = active ? t.accentText : t.muted;
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: EdgeInsets.fromLTRB(sub ? 12 : 14, 11, 10, 11),

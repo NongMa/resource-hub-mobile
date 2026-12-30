@@ -18,20 +18,34 @@ class AppBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    // The backdrop must be its own repaint layer: if it wraps the page as a
-    // CustomPaint child, every scroll frame repaints the three radial
-    // gradient shaders with it. As a sibling layer it paints once.
     return Stack(
       fit: StackFit.expand,
       children: [
-        RepaintBoundary(
-          child: CustomPaint(painter: _BackdropPainter(t)),
-        ),
+        const AppBackdrop(),
         // Fill the whole Scaffold body (including the system nav-bar area
         // when `extendBody` is true), not just the SafeArea child.
         child,
       ],
+    );
+  }
+}
+
+/// The backdrop alone — used as `GlassScaffold.background` so every glass
+/// lens on the page refracts this colour field.
+class AppBackdrop extends StatelessWidget {
+  const AppBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    // The backdrop must be its own repaint layer: if it wraps the page as a
+    // CustomPaint child, every scroll frame repaints the three radial
+    // gradient shaders with it. As a sibling layer it paints once.
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _BackdropPainter(t),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }

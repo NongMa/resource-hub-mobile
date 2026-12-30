@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -92,21 +93,21 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
 
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: Colors.transparent,
-      body: Stack(
-        children: [
-          column,
-          if (selecting)
-            Positioned(
-              left: 14, right: 14, bottom: 92 + inset,
-              child: _batchBar(state, t),
-            ),
-        ],
-      ),
-      floatingActionButton: !wide
-          ? ValueListenableBuilder<bool>(
+    return Stack(
+      children: [
+        column,
+        if (selecting)
+          Positioned(
+            left: 14, right: 14, bottom: 92 + inset,
+            child: _batchBar(state, t),
+          ),
+        if (!wide)
+          Positioned(
+            right: 16,
+            // Lift it clear of the floating glass tab bar (60px + bottom
+            // inset + margin) — otherwise the tab bar paints over it.
+            bottom: 104 + inset,
+            child: ValueListenableBuilder<bool>(
               valueListenable: keyboardVisible,
               builder: (_, keyboardUp, _) => AnimatedOpacity(
                 opacity: selecting || keyboardUp ? 0 : 1,
@@ -114,18 +115,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 curve: Curves.easeOut,
                 child: IgnorePointer(
                   ignoring: selecting || keyboardUp,
-                  child: Padding(
-                    // Lift it clear of the floating glass tab bar (60px +
-                    // bottom inset + 12px margin) — otherwise the full-screen
-                    // tab-bar overlay paints over it.
-                    padding: EdgeInsets.only(bottom: 88 + inset),
-                    child: _fab(t),
-                  ),
+                  child: _fab(t),
                 ),
               ),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+            ),
+          ),
+      ],
     );
   }
 
@@ -173,56 +168,26 @@ class _HomeScreenState extends State<HomeScreen> {
       // Match the folder-chip row's 14px side margins so the field lines up
       // with the rest of the chrome instead of floating wider than it.
       padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
-      child: GlassPanel(
-        radius: 12,
-        blur: 12,
-        shadow: false,
+      child: GlassSearchBar(
+        controller: _search,
+        focusNode: _searchFocus,
+        placeholder: '搜索文件',
         height: 44,
-        padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
-        child: Row(
-          children: [
-            SfIcon('search', size: 16, color: t.muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _search,
-                focusNode: _searchFocus,
-                textAlignVertical: TextAlignVertical.center,
-                style: TextStyle(fontSize: 15, color: t.ink),
-                cursorColor: AppColors.accent,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  hintText: '搜索文件',
-                  hintStyle: TextStyle(fontSize: 15, color: t.muted),
-                  contentPadding: EdgeInsets.zero,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  border: InputBorder.none,
-                ),
-              ),
-            ),
-            if (_search.text.isNotEmpty)
-              InkWell(
-                onTap: () {
-                  // Cancel the debounce so its `s.query == text` guard won't
-                  // swallow the reload after we set the query to empty here.
-                  _debounce?.cancel();
-                  _search.clear();
-                  final s = context.read<AppState>();
-                  s.setQuery('');
-                  s.loadFiles();
-                },
-                borderRadius: BorderRadius.circular(22),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Center(child: SfIcon('close', size: 14, color: t.muted)),
-                ),
-              ),
-          ],
-        ),
+        textStyle: TextStyle(fontSize: 15, color: t.ink),
+        placeholderStyle: TextStyle(fontSize: 15, color: t.muted),
+        searchIconColor: t.muted,
+        clearIconColor: t.muted,
+        cursorColor: AppColors.accent,
+        onChanged: (_) {
+          // Cancel the debounce so its `s.query == text` guard won't swallow
+          // the reload after clearing the query to empty.
+          if (_search.text.isEmpty) {
+            _debounce?.cancel();
+            final s = context.read<AppState>();
+            s.setQuery('');
+            s.loadFiles();
+          }
+        },
       ),
     );
   }
@@ -237,24 +202,55 @@ class _HomeScreenState extends State<HomeScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
           if (i == 0) {
-            return GlassChip(
-              '全部文件',
+            return _folderChip(
+              label: '全部文件',
               icon: 'list',
               active: state.currentFolder.isEmpty,
               onTap: () => state.openFolder(''),
             );
           }
           if (i == state.folders.length + 1) {
-            return GlassChip('新建', icon: 'plus', onTap: _createFolder);
+            return _folderChip(
+              label: '新建',
+              icon: 'plus',
+              active: false,
+              onTap: _createFolder,
+            );
           }
           final f = state.folders[i - 1];
-          return GlassChip(
-            f.name,
+          return _folderChip(
+            label: f.name,
             icon: 'folder',
             active: f.id == state.currentFolder,
             onTap: () => state.openFolder(f.id, name: f.name),
           );
         },
+      ),
+    );
+  }
+
+  Widget _folderChip({
+    required String label,
+    required String icon,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final t = GlassTokens.of(context);
+    return GlassToggle.button(
+      value: active,
+      onChanged: (_) => onTap(),
+      label: label,
+      icon: SfIcon(icon, size: 16),
+      iconSize: 16,
+      spacing: 5,
+      minHeight: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      activeColor: AppColors.accent,
+      foregroundColor: t.ink,
+      activeForegroundColor: Colors.white,
+      labelStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
       ),
     );
   }
@@ -279,9 +275,28 @@ class _HomeScreenState extends State<HomeScreen> {
           const Spacer(),
           _sortButton(state, t),
           const SizedBox(width: 8),
-          _ViewSegmented(
-            mode: state.viewMode,
-            onChanged: (m) => state.saveSettings(viewMode: m),
+          SizedBox(
+            width: 112,
+            height: 34,
+            child: GlassSegmentedControl(
+              segments: [
+                GlassSegment(icon: SfIcon('list', size: 15), tooltip: '列表视图'),
+                GlassSegment(icon: SfIcon('grid', size: 15), tooltip: '网格视图'),
+              ],
+              selectedIndex: state.viewMode == 'grid' ? 1 : 0,
+              onSegmentSelected: (i) =>
+                  state.saveSettings(viewMode: i == 0 ? 'list' : 'grid'),
+              height: 34,
+              borderRadius: 12,
+              indicatorBorderRadius: 9,
+              padding: const EdgeInsets.all(2),
+              indicatorExpansion: EdgeInsets.zero,
+              indicatorColor: AppColors.accent,
+              backgroundColor: t.glass2,
+              selectedIconColor: Colors.white,
+              unselectedIconColor: t.muted,
+              iconSize: 15,
+            ),
           ),
         ],
       ),
@@ -289,13 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _sortButton(AppState state, GlassTokens t) {
-    return GlassPanel(
-      radius: 12,
-      height: 34,
-      blur: 10,
-      shadow: false,
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(horizontal: 11),
+    return GlassButton.custom(
       onTap: () async {
         final v = await showGlassOptions<bool>(
           context,
@@ -308,6 +317,9 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         if (v != null) state.setAscending(v);
       },
+      width: 100,
+      height: 34,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -340,7 +352,18 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(state.error!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: t.muted)),
             const SizedBox(height: 12),
-            FilledButton(onPressed: state.loadFiles, child: const Text('重试')),
+            GlassButton.custom(
+              onTap: state.loadFiles,
+              width: 96,
+              height: 40,
+              shape: const LiquidRoundedSuperellipse(borderRadius: 12),
+              surfaceStyle: GlassSurfaceStyle.solid,
+              color: AppColors.accent,
+              child: const Text(
+                '重试',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ),
           ],
         ),
       );
@@ -423,15 +446,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _batchBar(AppState state, GlassTokens t) {
-    return GlassPanel(
-      radius: 22,
-      blur: 13,
-      strong: true,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return GlassContainer(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      shape: const LiquidRoundedSuperellipse(borderRadius: 22),
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: state.selectAll,
               child: Text(
                 state.selected.length >= state.files.length && state.files.isNotEmpty
@@ -441,39 +463,28 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          GlassCircleButton('download', onTap: () => _batchDownload(state)),
-          const SizedBox(width: 10),
-          GlassCircleButton('trash', color: AppColors.red, onTap: () => _batchDelete(state)),
-          const SizedBox(width: 10),
-          GlassCircleButton('move', onTap: () => _moveSheet(batch: true)),
-          const SizedBox(width: 10),
-          GlassCircleButton('close', onTap: state.clearSelection),
+          // Plain icon actions on top of the glass platter — no nested glass.
+          GlassIconAction('download', size: 20, onTap: () => _batchDownload(state)),
+          const SizedBox(width: 4),
+          GlassIconAction('trash', size: 20, color: AppColors.red, onTap: () => _batchDelete(state)),
+          const SizedBox(width: 4),
+          GlassIconAction('move', size: 20, onTap: () => _moveSheet(batch: true)),
+          const SizedBox(width: 4),
+          GlassIconAction('close', size: 20, onTap: state.clearSelection),
         ],
       ),
     );
   }
 
   Widget _fab(GlassTokens t) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: _pickUpload,
-        borderRadius: BorderRadius.circular(28),
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.accent, AppColors.accentDeep],
-            ),
-            boxShadow: const [BoxShadow(color: Color(0x805B8CFF), blurRadius: 26, offset: Offset(0, 10))],
-          ),
-          child: const Center(child: SfIcon('plus', size: 24, color: Colors.white)),
-        ),
-      ),
+    return GlassButton.custom(
+      onTap: _pickUpload,
+      width: 56,
+      height: 56,
+      shape: const LiquidOval(),
+      style: GlassButtonStyle.prominent,
+      tintColor: AppColors.accent,
+      child: const SfIcon('plus', size: 24, color: Colors.white),
     );
   }
 
@@ -493,7 +504,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final t = GlassTokens.of(context);
     showGlassSheet<void>(
       context,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -617,6 +628,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String? target;
     await showGlassSheet<String>(
       context,
+      solid: true,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
         child: Column(
@@ -667,10 +679,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _createFolder() async {
-    final name = await showDialog<String>(
-      context: context,
-      useRootNavigator: true,
-      builder: (_) => const _NewFolderDialog(),
+    final name = await showGlassSheet<String>(
+      context,
+      solid: true,
+      child: const _NewFolderSheet(),
     );
     if (name == null || name.isEmpty || !mounted) return;
     final state = context.read<AppState>();
@@ -696,17 +708,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// 新建文件夹 dialog — wider than the default AlertDialog (20pt side insets
-/// instead of 40) and owns its controller so it is disposed after the route
+/// 新建文件夹 sheet — owns its controller so it is disposed after the route
 /// is gone.
-class _NewFolderDialog extends StatefulWidget {
-  const _NewFolderDialog();
+class _NewFolderSheet extends StatefulWidget {
+  const _NewFolderSheet();
 
   @override
-  State<_NewFolderDialog> createState() => _NewFolderDialogState();
+  State<_NewFolderSheet> createState() => _NewFolderSheetState();
 }
 
-class _NewFolderDialogState extends State<_NewFolderDialog> {
+class _NewFolderSheetState extends State<_NewFolderSheet> {
   final _ctrl = TextEditingController();
 
   @override
@@ -715,90 +726,58 @@ class _NewFolderDialogState extends State<_NewFolderDialog> {
     super.dispose();
   }
 
-  void _create() => Navigator.of(context).pop(_ctrl.text.trim());
+  void _create() => Navigator.of(context, rootNavigator: true).pop(_ctrl.text.trim());
+
+  void _cancel() => Navigator.of(context, rootNavigator: true).pop();
 
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      backgroundColor: t.bg1,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('新建文件夹', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.ink)),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _ctrl,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(hintText: '文件夹名称'),
-              onSubmitted: (_) => _create(),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
-                const SizedBox(width: 8),
-                FilledButton(onPressed: _create, child: const Text('创建')),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// iOS-style segmented control: two clearly labelled view modes with a
-/// 52×28 sliding selection, inside a grouped track.
-class _ViewSegmented extends StatelessWidget {
-  final String mode;
-  final ValueChanged<String> onChanged;
-  const _ViewSegmented({required this.mode, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: t.glass2,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _segment(t, 'list', 'list', mode == 'list'),
-          _segment(t, 'grid', 'grid', mode == 'grid'),
+          Text('新建文件夹', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.ink)),
+          const SizedBox(height: 14),
+          GlassTextField(
+            controller: _ctrl,
+            placeholder: '文件夹名称',
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            textStyle: TextStyle(fontSize: 15, color: t.ink),
+            placeholderStyle: TextStyle(fontSize: 15, color: t.dim),
+            onSubmitted: (_) => _create(),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              GlassButton.custom(
+                onTap: _cancel,
+                width: 76,
+                height: 40,
+                shape: const LiquidRoundedSuperellipse(borderRadius: 12),
+                surfaceStyle: GlassSurfaceStyle.solid,
+                child: Text('取消', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: t.ink)),
+              ),
+              const SizedBox(width: 8),
+              GlassButton.custom(
+                onTap: _create,
+                width: 88,
+                height: 40,
+                shape: const LiquidRoundedSuperellipse(borderRadius: 12),
+                surfaceStyle: GlassSurfaceStyle.solid,
+                color: AppColors.accent,
+                child: const Text(
+                  '创建',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _segment(GlassTokens t, String target, String icon, bool active) {
-    return InkWell(
-      onTap: active ? null : () => onChanged(target),
-      borderRadius: BorderRadius.circular(9),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        width: 52,
-        height: 28,
-        decoration: BoxDecoration(
-          color: active ? AppColors.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Center(
-          child: SfIcon(icon, size: 15, color: active ? Colors.white : t.muted),
-        ),
       ),
     );
   }
@@ -828,9 +807,9 @@ class _SheetRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InkWell(
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: disabled ? null : onTap,
-          borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
             child: Row(
@@ -862,6 +841,8 @@ class _SheetRow extends StatelessWidget {
 class _LoadingMore extends StatelessWidget {
   const _LoadingMore();
   @override
-  Widget build(BuildContext context) =>
-      const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+  Widget build(BuildContext context) => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 18),
+      child: Center(child: GlassProgressIndicator.circular(size: 20, strokeWidth: 2, color: AppColors.accent)),
+    );
 }

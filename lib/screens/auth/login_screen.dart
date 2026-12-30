@@ -93,6 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final state = context.read<AppState>();
     final url = await showGlassSheet<String>(
       context,
+      solid: true,
       child: _ServerSheet(initial: _base.text),
     );
     if (url == null || !mounted) return;
@@ -126,21 +127,15 @@ class _LoginScreenState extends State<LoginScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TextButton(
-                onPressed: () => context.push('/register'),
-                child: const Text('注册账号'),
-              ),
+              AuthFooterLink(label: '注册账号', onTap: () => context.push('/register')),
               Text('·', style: Theme.of(context).textTheme.bodySmall),
-              TextButton(
-                onPressed: () => context.push('/forgot'),
-                child: const Text('忘记密码？'),
-              ),
+              AuthFooterLink(label: '忘记密码？', onTap: () => context.push('/forgot')),
             ],
           ),
           const SizedBox(height: 2),
-          InkWell(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: _editServer,
-            borderRadius: BorderRadius.circular(10),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Row(
@@ -191,11 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton(
-                onPressed: _refreshCaptcha,
-                icon: const SfIcon('refresh'),
-                tooltip: '换一张',
-              ),
+              GlassIconAction('refresh', onTap: _refreshCaptcha),
             ],
           ),
           const SizedBox(height: 10),
@@ -214,9 +205,9 @@ class _LoginScreenState extends State<LoginScreen> {
         withDisabledHint(
           enabled: configured,
           hint: '请先在下方“服务器设置”里配置服务器地址',
-          child: FilledButton(
+          child: PrimaryButton(
+            _busy ? '登录中…' : '登录',
             onPressed: (_busy || !configured) ? null : _login,
-            child: Text(_busy ? '登录中…' : '登录'),
           ),
         ),
       ],
@@ -257,7 +248,7 @@ class _ServerSheetState extends State<_ServerSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('服务器设置', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        Text('服务器设置', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: t.ink)),
         const SizedBox(height: 6),
         Text('填写你自建部署的地址，保存后重新登录', style: TextStyle(fontSize: 13, color: t.muted)),
         const SizedBox(height: 14),
@@ -269,7 +260,7 @@ class _ServerSheetState extends State<_ServerSheet> {
           keyboardType: TextInputType.url,
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _save, child: const Text('保存')),
+        PrimaryButton('保存', onPressed: _save),
       ],
     );
   }

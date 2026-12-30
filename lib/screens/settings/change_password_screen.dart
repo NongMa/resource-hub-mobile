@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_state.dart';
@@ -54,89 +55,92 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return Scaffold(
+    return GlassScaffold(
       backgroundColor: t.bg0,
-      body: AppBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 14, 6),
-                child: Row(
-                  children: [
-                    GlassCircleButton('back', size: 44, onTap: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/settings');
-                      }
-                    }),
-                    const SizedBox(width: 10),
-                    Text(
-                      '修改密码',
+      background: const AppBackdrop(),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 14, 6),
+              child: Row(
+                children: [
+                  GlassCircleButton('back', size: 44, onTap: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/settings');
+                    }
+                  }),
+                  const SizedBox(width: 10),
+                  Text(
+                    '修改密码',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: t.ink,
+                      height: 1.1,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
+                children: [
+                  GlassGroupedSection(
+                    surfaceStyle: GlassSurfaceStyle.solid,
+                    margin: EdgeInsets.zero,
+                    header: Text(
+                      '账号安全'.toUpperCase(),
                       style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: t.ink,
-                        height: 1.1,
-                        letterSpacing: -0.5,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: t.muted,
+                        letterSpacing: 0.6,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                      child: Text(
-                        '账号安全'.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: t.muted,
-                          letterSpacing: 0.6,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _Field(label: '当前密码', controller: _old, hint: '请输入当前密码'),
+                            const SizedBox(height: 10),
+                            _Field(label: '新密码', controller: _new, hint: '至少 6 位'),
+                            const SizedBox(height: 10),
+                            _Field(label: '确认新密码', controller: _confirm, hint: '再次输入新密码'),
+                            const SizedBox(height: 14),
+                            PrimaryButton(
+                              _busy ? '修改中…' : '修改密码',
+                              onPressed: _busy ? null : _submit,
+                            ),
+                          ],
                         ),
                       ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                    child: Text(
+                      '修改成功后，其他设备上的登录状态不受影响。',
+                      style: TextStyle(fontSize: 12, color: t.muted),
                     ),
-                    SoftCard(
-                      radius: 18,
-                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _Field(label: '当前密码', controller: _old, hint: '请输入当前密码'),
-                          _Field(label: '新密码', controller: _new, hint: '至少 6 位'),
-                          _Field(label: '确认新密码', controller: _confirm, hint: '再次输入新密码'),
-                          const SizedBox(height: 6),
-                          FilledButton(
-                            onPressed: _busy ? null : _submit,
-                            child: Text(_busy ? '修改中…' : '修改密码'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                      child: Text(
-                        '修改成功后，其他设备上的登录状态不受影响。',
-                        style: TextStyle(fontSize: 12, color: t.muted),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// iOS 27 text field row — label above a 44pt input with a leading glyph.
+/// iOS 27 text field row — label above an obscured input with a leading glyph.
 class _Field extends StatelessWidget {
   final String label;
   final TextEditingController controller;
@@ -146,54 +150,26 @@ class _Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12, color: t.muted)),
-          const SizedBox(height: 5),
-          Container(
-            height: 44,
-            // 3pt bottom inset nudges the centred content up ~1.5pt — CJK
-            // glyphs otherwise read a touch low inside the pill.
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
-            decoration: BoxDecoration(
-              color: t.glass2.withValues(alpha: .5),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                SfIcon('key', size: 16, color: t.muted),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    textAlignVertical: TextAlignVertical.center,
-                    style: TextStyle(fontSize: 15, color: t.ink),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: TextStyle(fontSize: 14, color: t.dim),
-                      filled: false,
-                      // Collapse the decorator so its intrinsic height equals
-                      // the text height — the Row then centres text and glyph.
-                      isCollapsed: true,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: t.muted)),
+        const SizedBox(height: 5),
+        GlassTextField(
+          controller: controller,
+          placeholder: hint,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          prefixIcon: SfIcon('key', size: 16, color: t.muted),
+          iconSpacing: 10,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const LiquidRoundedRectangle(borderRadius: 10),
+          textStyle: TextStyle(fontSize: 15, color: t.ink),
+          placeholderStyle: TextStyle(fontSize: 14, color: t.dim),
+        ),
+      ],
     );
   }
 }

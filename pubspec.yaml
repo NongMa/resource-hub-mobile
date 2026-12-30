@@ -11,9 +11,9 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
 
-  # Liquid Glass (vendored: upstream 5.2.0 uses a removed Flutter API)
-  liquid_glass_easy:
-    path: packages/liquid_glass_easy
+  # Liquid Glass (vendored: upstream requires Flutter >= 3.41)
+  liquid_glass_widgets:
+    path: packages/liquid_glass_widgets
 
   # Routing / state
   go_router: ^16.2.4
